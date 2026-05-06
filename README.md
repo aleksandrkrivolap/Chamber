@@ -9,9 +9,9 @@
   <img alt="License" src="https://img.shields.io/badge/License-MIT-46f2bc?style=for-the-badge">
 </p>
 
-**Chamber** is a local-first, open-source prototype for building persistent AI agents and running them inside shared 3D simulation rooms.
+**Chamber** is a local-first, open-source prototype for building persistent AI agents and running them inside shared 3D simulation rooms. It is also an experiment in a **vibe-coding game engine**: a browser-native runtime where worlds, rules, agents, tools, and game modes can be reshaped quickly while the project is running.
 
-The long-term idea is simple: anyone should be able to run their own Chamber distribution, create agents, persist their state locally, define rooms, connect tools/actions, and simulate scenarios where agents and people interact in the same environment.
+The long-term idea is simple: anyone should be able to run their own Chamber distribution, create agents, persist their state locally, define rooms, connect tools/actions, and simulate scenarios where agents and people interact in the same environment. Like Minecraft proved for sandbox worlds, Chamber aims to make the environment itself a creative surface, but with AI agents, programmable rooms, and code editing as first-class parts of the loop.
 
 ## Why Chamber
 
@@ -19,8 +19,29 @@ Most agent tooling still lives in chat boxes, scripts, or dashboards. Chamber ex
 
 - Agents have position, state, files, memory, chat, tools, and runtime behavior.
 - Rooms can represent different simulations: tactical fields, lunar bases, ancient environments, arcade modes, or future experiments.
+- Game mechanics can be prototyped as rooms: RTS controls, runner races, simulations, social spaces, or entirely different interaction models.
 - The environment is meant to become editable from inside the app, including rules, terrain, agent tools, and project code.
 - Persistence is local-first so a Chamber can be self-hosted, forked, modified, and shared.
+
+## Vibe-Coding Game Engine
+
+Chamber is not meant to be only one game. The goal is to become a hackable engine for quickly creating and modifying playable 3D experiences with agents inside them.
+
+Instead of separating the game, editor, agent runtime, and code assistant into different tools, Chamber is moving toward one loop:
+
+```text
+Play the room -> inspect the world -> change rules/code/assets -> keep playing
+```
+
+That means a room can become a game mode, a simulation, a world editor, or a social agent space. The current `Runner` room is an early example: it uses the same Chamber runtime, but changes the camera, controls, win condition, hazards, and agent behavior into an arcade race.
+
+The intended direction:
+
+- Rooms define their own camera, controls, rules, UI, hazards, win conditions, and agent behaviors.
+- Creators can vibe-code mechanics directly against the running project.
+- Agents can become NPCs, teammates, opponents, tools, or persistent characters.
+- Worlds can be forked, modified, shared, and eventually connected through a room protocol.
+- The project can grow from a single local prototype into a distribution for building agent-powered games and simulations.
 
 ## Rooms
 
