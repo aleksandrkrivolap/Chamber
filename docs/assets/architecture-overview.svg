@@ -1,0 +1,69 @@
+<svg width="1280" height="520" viewBox="0 0 1280 520" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">Chamber architecture overview</title>
+  <desc id="desc">Browser client, local API, persistence, and local AI/tooling layers.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1280" y2="520" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#07111f"/>
+      <stop offset="1" stop-color="#101522"/>
+    </linearGradient>
+    <linearGradient id="client" x1="90" y1="116" x2="392" y2="356" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#10271d"/>
+      <stop offset="1" stop-color="#0d1827"/>
+    </linearGradient>
+    <linearGradient id="api" x1="489" y1="116" x2="791" y2="356" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#17213a"/>
+      <stop offset="1" stop-color="#0d1827"/>
+    </linearGradient>
+    <linearGradient id="db" x1="888" y1="116" x2="1190" y2="356" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#211c31"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="20" stdDeviation="16" flood-color="#000" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <rect width="1280" height="520" rx="30" fill="url(#bg)"/>
+  <text x="80" y="76" fill="#f8fff2" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="36" font-weight="900">Local-first agent environment</text>
+  <text x="80" y="107" fill="#bcd5cd" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="18" font-weight="650">One browser app, one local API, one persistent Chamber state.</text>
+
+  <g filter="url(#shadow)">
+    <rect x="90" y="146" width="302" height="238" rx="28" fill="url(#client)" stroke="#46f2bc" stroke-opacity="0.34"/>
+    <text x="124" y="194" fill="#46f2bc" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="900" letter-spacing="4">BROWSER CLIENT</text>
+    <text x="124" y="239" fill="#f8fff2" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="30" font-weight="900">Vite + Three.js</text>
+    <text x="124" y="282" fill="#cfe9df" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="650">Rooms, agents, HUD, camera,</text>
+    <text x="124" y="309" fill="#cfe9df" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="650">project terminal, object tools.</text>
+    <circle cx="332" cy="318" r="30" fill="#46f2bc" fill-opacity="0.16" stroke="#46f2bc" stroke-opacity="0.7"/>
+    <path d="M319 318H345M332 305V331" stroke="#46f2bc" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="489" y="146" width="302" height="238" rx="28" fill="url(#api)" stroke="#7bf4ff" stroke-opacity="0.34"/>
+    <text x="523" y="194" fill="#7bf4ff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="900" letter-spacing="4">LOCAL API</text>
+    <text x="523" y="239" fill="#f8fff2" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="30" font-weight="900">Node server</text>
+    <text x="523" y="282" fill="#d4e9ff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="650">Batch sync, chats, events,</text>
+    <text x="523" y="309" fill="#d4e9ff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="650">agent files, snapshots.</text>
+    <rect x="700" y="295" width="44" height="44" rx="12" fill="#7bf4ff" fill-opacity="0.16" stroke="#7bf4ff" stroke-opacity="0.7"/>
+    <path d="M711 317H733M722 306V328" stroke="#7bf4ff" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="888" y="146" width="302" height="238" rx="28" fill="url(#db)" stroke="#ff5ed7" stroke-opacity="0.34"/>
+    <text x="922" y="194" fill="#ff9ae5" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="900" letter-spacing="4">PERSISTENCE</text>
+    <text x="922" y="239" fill="#f8fff2" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="30" font-weight="900">Postgres</text>
+    <text x="922" y="282" fill="#ead8ff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="650">Agents, conversations,</text>
+    <text x="922" y="309" fill="#ead8ff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="650">events, tool calls, files.</text>
+    <path d="M1083 301C1083 292 1115 292 1115 301V330C1115 339 1083 339 1083 330V301Z" fill="#ff5ed7" fill-opacity="0.16" stroke="#ff5ed7" stroke-opacity="0.7"/>
+    <path d="M1083 302C1083 311 1115 311 1115 302" stroke="#ff5ed7" stroke-width="3"/>
+  </g>
+
+  <path d="M412 265H469" stroke="#46f2bc" stroke-width="5" stroke-linecap="round"/>
+  <path d="M457 251L475 265L457 279" stroke="#46f2bc" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M811 265H868" stroke="#7bf4ff" stroke-width="5" stroke-linecap="round"/>
+  <path d="M856 251L874 265L856 279" stroke="#7bf4ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <g>
+    <rect x="178" y="424" width="924" height="48" rx="24" fill="#ffffff" fill-opacity="0.07" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="218" y="455" fill="#d9fff3" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="750">Future layer:</text>
+    <text x="338" y="455" fill="#c6d8d6" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="650">room protocol, multiplayer access, local AI tools, world editor, reusable agent distributions</text>
+  </g>
+</svg>

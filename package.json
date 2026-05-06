@@ -1,7 +1,16 @@
 {
   "name": "chamber",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aleksandrkrivolap/Chamber.git"
+  },
+  "bugs": {
+    "url": "https://github.com/aleksandrkrivolap/Chamber/issues"
+  },
+  "homepage": "https://github.com/aleksandrkrivolap/Chamber#readme",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",

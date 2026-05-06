@@ -1,0 +1,64 @@
+<svg width="1280" height="420" viewBox="0 0 1280 420" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">Chamber room overview</title>
+  <desc id="desc">Four stylized room cards for Earth, Moon, Ancient Greece, and Runner.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1280" y2="420" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#07111f"/>
+      <stop offset="1" stop-color="#101625"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#000" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+  <rect width="1280" height="420" rx="30" fill="url(#bg)"/>
+
+  <g filter="url(#shadow)">
+    <rect x="54" y="62" width="270" height="296" rx="26" fill="#102319" stroke="#78d66b" stroke-opacity="0.38"/>
+    <circle cx="189" cy="186" r="74" fill="#8dcf63"/>
+    <path d="M84 226C136 180 196 166 294 220" stroke="#f4f1d3" stroke-width="14" stroke-linecap="round"/>
+    <path d="M127 213C151 178 181 160 231 156" stroke="#537a43" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="114" cy="259" r="8" fill="#46f2bc"/>
+    <circle cx="252" cy="250" r="8" fill="#46f2bc"/>
+    <text x="92" y="306" fill="#f8fff2" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="34" font-weight="900">Earth</text>
+    <text x="92" y="334" fill="#cbe9da" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="650">Tactical field</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="356" y="62" width="270" height="296" rx="26" fill="#11161d" stroke="#d6d8d1" stroke-opacity="0.36"/>
+    <circle cx="491" cy="185" r="78" fill="#aeb0ad"/>
+    <circle cx="458" cy="168" r="14" fill="#858983" opacity="0.62"/>
+    <circle cx="518" cy="213" r="18" fill="#858983" opacity="0.5"/>
+    <circle cx="539" cy="151" r="9" fill="#858983" opacity="0.45"/>
+    <path d="M421 248H559" stroke="#46f2bc" stroke-opacity="0.76" stroke-width="7" stroke-linecap="round"/>
+    <path d="M441 229C457 203 523 202 542 230" stroke="#f8fff2" stroke-opacity="0.45" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="562" cy="128" r="25" fill="#5caeff"/>
+    <text x="394" y="306" fill="#f8fff2" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="34" font-weight="900">Moon</text>
+    <text x="394" y="334" fill="#cfd4ce" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="650">Lunar base</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="658" y="62" width="270" height="296" rx="26" fill="#292417" stroke="#f4d38d" stroke-opacity="0.38"/>
+    <circle cx="793" cy="186" r="76" fill="#d6c08a"/>
+    <path d="M726 240H862" stroke="#ede1bd" stroke-width="12" stroke-linecap="round"/>
+    <path d="M748 224H840" stroke="#b69f6f" stroke-width="8" stroke-linecap="round"/>
+    <path d="M746 206H840" stroke="#ede1bd" stroke-width="7" stroke-linecap="round"/>
+    <path d="M760 206V156M793 206V146M826 206V156" stroke="#ede1bd" stroke-width="10" stroke-linecap="round"/>
+    <path d="M742 156L793 125L847 156Z" fill="#ede1bd"/>
+    <circle cx="850" cy="241" r="18" fill="#4f7d55"/>
+    <text x="696" y="306" fill="#fff7df" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="34" font-weight="900">Greece</text>
+    <text x="696" y="334" fill="#efe3c2" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="650">Temple hill</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="960" y="62" width="270" height="296" rx="26" fill="#101425" stroke="#ff5ed7" stroke-opacity="0.36"/>
+    <circle cx="1095" cy="186" r="76" fill="#18243d"/>
+    <path d="M1033 221H1157" stroke="#46f2bc" stroke-width="8" stroke-linecap="round"/>
+    <path d="M1046 190H1144" stroke="#22324f" stroke-width="32" stroke-linecap="round"/>
+    <path d="M1056 190H1134" stroke="#ff5ed7" stroke-width="7" stroke-linecap="round"/>
+    <path d="M1112 156L1160 190L1112 224" stroke="#ffd166" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="1050" cy="190" r="16" fill="#46f2bc"/>
+    <circle cx="1085" cy="190" r="16" fill="#46f2bc"/>
+    <text x="998" y="306" fill="#f8fff2" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="34" font-weight="900">Runner</text>
+    <text x="998" y="334" fill="#dfd7ff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="650">Arcade race</text>
+  </g>
+</svg>
