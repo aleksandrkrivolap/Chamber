@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chamber</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        min-width: 320px;
+        min-height: 100vh;
+        background: #05070d;
+        overflow: hidden;
+      }
+
+      #app,
+      #game {
+        width: 100vw;
+        height: 100vh;
+      }
+
+      #game {
+        display: block;
+      }
+
+      .app-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 50% 42%, rgba(70, 242, 188, 0.18), transparent 22rem),
+          radial-gradient(circle at 52% 52%, rgba(255, 207, 90, 0.12), transparent 18rem),
+          linear-gradient(180deg, #05070d 0%, #071611 62%, #0f251b 100%);
+        color: #f7fff0;
+        font-family: "Space Grotesk", "Trebuchet MS", sans-serif;
+        opacity: 1;
+        pointer-events: auto;
+        transition: opacity 520ms ease, visibility 520ms ease;
+      }
+
+      .app-loader.is-hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .loader-grid {
+        position: absolute;
+        inset: -20%;
+        background-image:
+          linear-gradient(rgba(70, 242, 188, 0.08) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(70, 242, 188, 0.08) 1px, transparent 1px);
+        background-size: 44px 44px;
+        mask-image: radial-gradient(circle at center, black, transparent 68%);
+        transform: perspective(720px) rotateX(64deg) translateY(12%);
+        animation: loader-grid-drift 2400ms linear infinite;
+      }
+
+      .loader-orbit {
+        position: absolute;
+        width: min(54vw, 420px);
+        aspect-ratio: 1;
+        border: 1px solid rgba(70, 242, 188, 0.18);
+        border-radius: 50%;
+        box-shadow: inset 0 0 50px rgba(70, 242, 188, 0.08), 0 0 70px rgba(70, 242, 188, 0.08);
+        animation: loader-orbit 5200ms linear infinite;
+      }
+
+      .loader-orbit span {
+        position: absolute;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #46f2bc;
+        box-shadow: 0 0 18px rgba(70, 242, 188, 0.9);
+      }
+
+      .loader-orbit span:nth-child(1) {
+        top: 9%;
+        left: 50%;
+      }
+
+      .loader-orbit span:nth-child(2) {
+        right: 12%;
+        bottom: 23%;
+        background: #ffcf5a;
+        box-shadow: 0 0 18px rgba(255, 207, 90, 0.85);
+      }
+
+      .loader-orbit span:nth-child(3) {
+        bottom: 18%;
+        left: 16%;
+      }
+
+      .loader-mark {
+        position: absolute;
+        top: 28%;
+        left: 50%;
+        display: grid;
+        width: 94px;
+        height: 94px;
+        place-items: center;
+        border: 1px solid rgba(221, 255, 198, 0.22);
+        border-radius: 28px;
+        background: linear-gradient(145deg, rgba(17, 51, 39, 0.72), rgba(6, 16, 15, 0.5));
+        box-shadow: 0 28px 90px rgba(0, 0, 0, 0.34), inset 0 0 34px rgba(70, 242, 188, 0.12);
+        transform: translate(-50%, -50%);
+      }
+
+      .loader-rocket {
+        position: relative;
+        width: 22px;
+        height: 46px;
+        border-radius: 14px 14px 6px 6px;
+        background: linear-gradient(180deg, #f8fff4, #aeb8b5);
+        transform: rotate(38deg);
+        box-shadow: inset -5px -4px 0 rgba(60, 68, 72, 0.22);
+      }
+
+      .loader-rocket::before,
+      .loader-rocket::after {
+        position: absolute;
+        bottom: 4px;
+        width: 12px;
+        height: 16px;
+        border-radius: 4px 4px 7px 7px;
+        background: #cf4545;
+        content: "";
+      }
+
+      .loader-rocket::before {
+        left: -9px;
+        transform: rotate(-18deg);
+      }
+
+      .loader-rocket::after {
+        right: -9px;
+        transform: rotate(18deg);
+      }
+
+      .loader-copy {
+        position: absolute;
+        top: 39%;
+        left: 50%;
+        width: min(520px, calc(100vw - 48px));
+        transform: translateX(-50%);
+        text-align: center;
+      }
+
+      .loader-kicker {
+        color: #46f2bc;
+        font-size: clamp(42px, 9vw, 82px);
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        line-height: 0.88;
+      }
+
+      .loader-copy h1 {
+        display: inline-flex;
+        margin: 14px 0 10px;
+        padding: 7px 12px;
+        border: 1px solid rgba(255, 207, 90, 0.24);
+        border-radius: 999px;
+        background: rgba(255, 207, 90, 0.08);
+        color: rgba(255, 207, 90, 0.92);
+        font-size: 12px;
+        font-weight: 900;
+        letter-spacing: 0.22em;
+        line-height: 1;
+        text-transform: uppercase;
+      }
+
+      .loader-copy p {
+        margin: 0;
+        color: rgba(200, 228, 194, 0.78);
+        font-size: 14px;
+        font-weight: 800;
+      }
+
+      .loader-progress {
+        position: absolute;
+        left: 50%;
+        bottom: 16%;
+        width: min(380px, calc(100vw - 72px));
+        height: 4px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        transform: translateX(-50%);
+      }
+
+      .loader-progress span {
+        display: block;
+        width: 42%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, transparent, #46f2bc, #ffcf5a, transparent);
+        animation: loader-progress 1200ms ease-in-out infinite;
+      }
+
+      @keyframes loader-grid-drift {
+        from {
+          background-position: 0 0;
+        }
+
+        to {
+          background-position: 44px 44px;
+        }
+      }
+
+      @keyframes loader-orbit {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes loader-progress {
+        from {
+          transform: translateX(-110%);
+        }
+
+        to {
+          transform: translateX(250%);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="app-loader" class="app-loader" role="status" aria-live="polite">
+        <div class="loader-grid" aria-hidden="true"></div>
+        <div class="loader-orbit" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+        <div class="loader-mark" aria-hidden="true">
+          <span class="loader-rocket"></span>
+        </div>
+        <div class="loader-copy">
+          <div class="loader-kicker">CHAMBER</div>
+          <h1>Version 0.1</h1>
+          <p>Loading agent environment</p>
+        </div>
+        <div class="loader-progress" aria-hidden="true"><span></span></div>
+      </div>
+      <canvas id="game"></canvas>
+
+      <div class="hud hud-top">
+        <section class="brand-panel">
+          <div class="eyebrow">Chamber Prototype</div>
+          <h1>Earth Control Deck</h1>
+          <p>RTS-style 3D agent control across an open Earth field.</p>
+        </section>
+
+        <section id="agent-panel" class="agent-panel is-collapsed">
+          <div class="panel-header" id="agent-panel-header">
+            <span class="status-dot"></span>
+            <div>
+              <div class="eyebrow">Selected Agent</div>
+              <h2 id="agent-name">Unit</h2>
+            </div>
+            <button id="agent-files-toggle" class="panel-toggle" type="button" aria-expanded="false">Files</button>
+            <button id="agent-panel-toggle" class="panel-toggle" type="button" aria-expanded="false">Details</button>
+          </div>
+          <div id="agent-panel-body" class="agent-panel-body">
+            <div class="agent-editor">
+              <input id="agent-name-input" type="text" autocomplete="off" aria-label="Agent name" />
+              <button id="rename-agent-button" type="button">Rename</button>
+              <button id="add-agent-button" type="button">+ Agent</button>
+              <button id="delete-agent-button" type="button">Delete</button>
+            </div>
+            <div id="agent-roster" class="agent-roster" aria-label="Agent roster"></div>
+            <div class="stats-grid">
+              <div>
+                <span>Position</span>
+                <strong id="agent-position">0, 0, 0</strong>
+              </div>
+              <div>
+                <span>Status</span>
+                <strong id="agent-status">Idle</strong>
+              </div>
+              <div>
+                <span>Health</span>
+                <strong id="agent-health">100%</strong>
+              </div>
+              <div>
+                <span>Energy</span>
+                <strong id="agent-energy">88%</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section id="agent-files-panel" class="hud agent-files-panel is-hidden" aria-label="Agent filesystem">
+        <div class="agent-files-header" id="agent-files-header">
+          <div>
+            <div class="eyebrow">Agent Files</div>
+            <strong id="agent-file-path">No file selected</strong>
+          </div>
+          <div class="agent-files-actions">
+            <button id="new-agent-file-button" type="button">New File</button>
+            <button id="close-agent-files-button" type="button">Hide</button>
+          </div>
+        </div>
+        <div class="agent-files-grid">
+          <div id="agent-file-list" class="agent-file-list"></div>
+          <div class="agent-file-editor">
+            <input id="agent-file-path-input" type="text" autocomplete="off" placeholder="/memory/note.md" aria-label="Agent file path" />
+            <textarea id="agent-file-content" spellcheck="false" placeholder="Select or create a file..."></textarea>
+            <button id="save-agent-file-button" type="button">Save File</button>
+          </div>
+        </div>
+      </section>
+
+      <button id="dev-terminal-floating-toggle" class="hud dev-console-launcher" type="button" aria-label="Open dev console" title="Dev Console">
+        <span>&gt;_</span>
+      </button>
+
+      <section class="hud room-launcher" aria-label="Rooms">
+        <button id="room-menu-toggle" class="room-menu-toggle" type="button" aria-expanded="false" aria-label="Open rooms">
+          <span class="room-rocket-icon" aria-hidden="true">
+            <span class="room-rocket-body"></span>
+            <span class="room-rocket-window"></span>
+            <span class="room-rocket-flame"></span>
+          </span>
+          <span class="room-launcher-copy">
+            <strong>Rooms</strong>
+            <small>Launch map</small>
+          </span>
+        </button>
+        <div id="room-menu" class="room-menu is-hidden">
+          <div class="eyebrow">Rooms</div>
+          <button class="room-button is-active" data-location="meadow" type="button">
+            <strong>Earth</strong>
+            <span>Open tactical field</span>
+          </button>
+          <button class="room-button" data-location="moon" type="button">
+            <strong>Moon</strong>
+            <span>Grey crater field</span>
+          </button>
+          <button class="room-button" data-location="greece" type="button">
+            <strong>Ancient Greece</strong>
+            <span>Temple hill ruins</span>
+          </button>
+          <button class="room-button" data-location="runner" type="button">
+            <strong>Runner</strong>
+            <span>Arcade speed lane</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="hud tools-panel" aria-label="Agent tools">
+        <div class="eyebrow">Agent Tools</div>
+        <button class="tool-button is-active" data-tool="move">
+          <span>M</span>
+          Move
+        </button>
+        <button class="tool-button" data-tool="scan">
+          <span>F</span>
+          Scan Area
+        </button>
+        <button class="tool-button" data-tool="hold">
+          <span>H</span>
+          Hold Position
+        </button>
+        <button class="tool-button" data-tool="report">
+          <span>R</span>
+          Report
+        </button>
+      </section>
+
+      <!-- <section class="hud command-bar" aria-label="Command hotkeys">
+        <button class="command-key" data-command="select">
+          <kbd>1</kbd>
+          Select
+        </button>
+        <button class="command-key" data-command="stop">
+          <kbd>S</kbd>
+          Stop
+        </button>
+        <button class="command-key" data-command="focus">
+          <kbd>Space</kbd>
+          Focus
+        </button>
+        <button class="command-key" data-command="patrol">
+          <kbd>P</kbd>
+          Patrol
+        </button>
+        <button class="command-key" data-command="agent-chat">
+          <kbd>C</kbd>
+          Agent Chat
+        </button>
+      </section> -->
+
+      <section id="dev-terminal-panel" class="hud dev-terminal-panel is-hidden" aria-label="Project terminal">
+        <div id="dev-terminal-header" class="dev-terminal-header">
+          <div>
+            <div class="eyebrow">Project Terminal</div>
+            <strong id="dev-terminal-status">Disconnected</strong>
+          </div>
+          <div class="dev-terminal-actions">
+            <button id="dev-terminal-start" type="button">Connect</button>
+            <button id="dev-terminal-stop" type="button">Stop Run</button>
+            <button id="dev-terminal-close" class="dev-terminal-close" type="button" aria-label="Close project terminal">×</button>
+          </div>
+        </div>
+        <pre id="dev-terminal-output" class="dev-terminal-output" aria-live="polite"></pre>
+        <form id="dev-terminal-form" class="dev-terminal-form">
+          <input id="dev-terminal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Ask Codex to edit or inspect this project..." />
+          <button type="submit">Run</button>
+        </form>
+        <span class="dev-resize-handle dev-resize-n" data-resize-edge="n"></span>
+        <span class="dev-resize-handle dev-resize-e" data-resize-edge="e"></span>
+        <span class="dev-resize-handle dev-resize-s" data-resize-edge="s"></span>
+        <span class="dev-resize-handle dev-resize-w" data-resize-edge="w"></span>
+        <span class="dev-resize-handle dev-resize-ne" data-resize-edge="ne"></span>
+        <span class="dev-resize-handle dev-resize-se" data-resize-edge="se"></span>
+        <span class="dev-resize-handle dev-resize-sw" data-resize-edge="sw"></span>
+        <span class="dev-resize-handle dev-resize-nw" data-resize-edge="nw"></span>
+      </section>
+
+      <section id="chat-panel" class="hud chat-panel is-collapsed" aria-label="Agent chat">
+        <div class="chat-header" id="chat-panel-header">
+          <div class="chat-tabs">
+            <button class="chat-tab is-active" data-channel="agent">Agent</button>
+            <button class="chat-tab" data-channel="global">Squad</button>
+          </div>
+          <button id="chat-toggle" class="panel-toggle icon-toggle" type="button" aria-expanded="false" aria-label="Expand chat">⌃</button>
+        </div>
+        <div id="chat-log" class="chat-log"></div>
+        <form id="chat-form" class="chat-form">
+          <input id="chat-input" type="text" autocomplete="off" placeholder="Message selected agent..." />
+          <button type="submit">Send</button>
+        </form>
+      </section>
+
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

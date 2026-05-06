@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: chamber-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chamber
+      POSTGRES_PASSWORD: chamber
+      POSTGRES_DB: chamber
+    ports:
+      - "55432:5432"
+    volumes:
+      - chamber-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chamber -d chamber"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  chamber-postgres-data:
