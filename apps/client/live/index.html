@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{{name}}</title>
+    <style>
+      :root{--mint:{{accent}};--gold:{{secondaryAccent}}}
+    </style>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="labels"></div>
+    <header>
+      <strong><i data-lucide="box"></i>{{name}}</strong>
+      <nav>
+        <select aria-label="World" id="world"></select>
+        <button id="create" title="Create world"><i data-lucide="plus"></i></button>
+        <button id="clone" title="Clone template"><i data-lucide="copy"></i></button>
+        <button id="invite" title="Invite player"><i data-lucide="user-plus"></i></button
+        ><button hidden id="publish" title="Directory listing"><i data-lucide="globe"></i></button>
+        <button hidden id="agent" title="Toggle courier"><i data-lucide="bot"></i></button>
+      </nav>
+      <div id="google"></div>
+      <button id="logout" title="Sign out" hidden><i data-lucide="log-out"></i></button>
+    </header>
+    <footer>
+      <span id="status">Connecting</span><span><i data-lucide="users"></i><b id="players">0</b></span>
+      <span><i data-lucide="gem"></i><b id="gems">0</b></span
+      ><span><i data-lucide="clock"></i><b id="age">0s</b></span
+      ><span title="Courier deliveries"><i data-lucide="package"></i><b id="deliveries">0</b></span>
+    </footer>
+    <output hidden></output>
+    <dialog>
+      <form>
+        <h2></h2>
+        <input required maxlength="80" aria-label="World name or invitation" />
+        <div><button type="button" id="cancel">Cancel</button><button id="ok">Create</button></div>
+      </form>
+    </dialog>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

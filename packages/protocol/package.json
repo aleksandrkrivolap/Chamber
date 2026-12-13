@@ -7,5 +7,5 @@
     "test": "node --test"
   },
   "dependencies": {},
-  "exports": "./index.js"
+  "exports": {"." : "./index.js", "./arena":"./arena.js", "./arena.wasm":"./arena.wasm"}
 }

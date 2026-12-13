@@ -13,6 +13,8 @@
   "homepage": "https://github.com/aleksandrkrivolap/Chamber#readme",
   "type": "module",
   "scripts": {
+    "build:live": "corepack pnpm --filter @gnt/client exec vite build --mode live",
+    "live": "corepack pnpm build:live && corepack pnpm --filter @gnt/worker exec wrangler dev -c wrangler.live.jsonc --port 8790",
     "dev": "pnpm --filter @gnt/client dev",
     "api": "pnpm --filter @gnt/server dev",
     "db:up": "docker compose up -d postgres",

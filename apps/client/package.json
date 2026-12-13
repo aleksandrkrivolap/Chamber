@@ -9,8 +9,9 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
-    "three": "0.164.1",
-    "@gnt/protocol": "workspace:*"
+    "@gnt/protocol": "workspace:*",
+    "lucide": "^1.91.0",
+    "three": "0.164.1"
   },
   "devDependencies": {
     "@types/three": "0.184.0",

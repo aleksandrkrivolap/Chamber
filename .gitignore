@@ -3,6 +3,7 @@ node_modules
 .wrangler
 .dev.vars*
 dist
+dist-live
 .DS_Store
 .env
 .env.local
@@ -13,3 +14,5 @@ yarn-error.log*
 pnpm-debug.log*
 __pycache__/
 *.pyc
+target/
+wrangler.production.jsonc

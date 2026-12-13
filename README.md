@@ -13,7 +13,9 @@
 
 *Create worlds. Bring intelligence. Play together.*
 
-**Multiplayer by default.** Open the same room in two browsers to see each other's selected agent positions and use the Room chat. This is an early prototype for trusted users. Physics and autonomous decisions still run in each browser. Verified identities, access control and an authoritative shared simulation are planned.
+**Multiplayer by default.** Try the [live arena](https://chamber.gnt.network) or run `corepack pnpm live` after installation. Open [localhost:8790](http://localhost:8790) in two tabs. Click the ground or use WASD. One server runs Rust/Rapier physics, resolves gem pickups and maintains the courier schedule. The local arena runs without an account.
+
+The ten original studio rooms still use position relays and browser simulations. Keep that development API private. See [runtime & wire protocol](docs/LIVE.md) for the boundary.
 
 ## The vision
 

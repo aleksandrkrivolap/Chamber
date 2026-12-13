@@ -1,0 +1,182 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font: 14px system-ui;
+  color: white;
+  background: #112324;
+  overflow: hidden;
+}
+#scene,
+#labels {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#labels {
+  pointer-events: none;
+  overflow: hidden;
+}
+#labels span {
+  position: absolute;
+  font: bold 11px system-ui;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #102021df;
+  white-space: nowrap;
+}
+header,
+nav,
+footer,
+footer span,
+strong,
+button,
+form div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+header,
+footer,
+output,
+dialog {
+  background: #10191bf5;
+  box-shadow: 0 4px 22px #12291d38;
+}
+header {
+  position: relative;
+  padding: 12px 20px;
+  gap: 20px;
+  min-height: 64px;
+}
+#google:not(:empty) {
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+}
+strong {
+  font-size: 19px;
+}
+svg {
+  width: 18px;
+  height: 18px;
+}
+strong svg {
+  width: 27px;
+  height: 27px;
+  color: var(--mint);
+}
+nav {
+  margin-right: auto;
+  gap: 4px;
+}
+button,
+input,
+select {
+  border: none;
+  border-radius: 6px;
+  background: #2a3537;
+  color: white;
+  min-height: 38px;
+  padding: 0 11px;
+  font: inherit;
+}
+button,
+select {
+  cursor: pointer;
+}
+button:hover,
+select:hover {
+  background: #394849;
+}
+button[hidden] {
+  display: none;
+}
+select {
+  max-width: 220px;
+}
+footer,
+output {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 13px 18px;
+  border-radius: 8px;
+  gap: 18px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+output {
+  bottom: 85px;
+  width: max-content;
+  max-width: 90%;
+  white-space: normal;
+}
+footer svg {
+  color: #bfdddb;
+}
+#status {
+  color: var(--mint);
+  font-weight: 600;
+}
+footer span:nth-child(3) svg {
+  color: var(--gold);
+}
+dialog {
+  color: white;
+  width: min(92%, 380px);
+  border-radius: 8px;
+  border: none;
+  padding: 24px;
+}
+dialog::backdrop {
+  background: #08161477;
+}
+h2 {
+  margin: 0 0 20px;
+  font-size: 19px;
+}
+input {
+  width: 100%;
+  margin-bottom: 20px;
+}
+form div {
+  justify-content: flex-end;
+}
+#ok {
+  background: var(--mint);
+  color: #112324;
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  header {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 9px 12px;
+    justify-content: space-between;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+  }
+  select {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+  footer {
+    max-width: calc(100% - 12px);
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 9px;
+    padding: 10px;
+    font-size: 12px;
+  }
+  strong {
+    font-size: 16px;
+  }
+}

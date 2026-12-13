@@ -9,7 +9,8 @@ if (!/^\/[\w-][\w./-]*$/.test(brand.icon)) {
   throw new Error('Use a local icon path relative to the public root, e.g. /icon.svg');
 }
 
-export default defineConfig({
+export default defineConfig(({mode})=>({
+  ...(mode==='live' ? {root:'live',publicDir:false} : {}),
   envDir: '../..',
   plugins: [{
     name: 'product-brand',
@@ -27,5 +28,6 @@ export default defineConfig({
   }],
   build: {
     chunkSizeWarningLimit: 650,
+    ...(mode==='live' ? {outDir:'../dist-live',emptyOutDir:true} : {}),
   },
-});
+}));
