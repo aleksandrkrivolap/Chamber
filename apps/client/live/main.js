@@ -164,12 +164,18 @@ async function start() {
       if (ws.readyState === 1) ws.send($('agent').dataset.action);
     };
   }
-  const move = (x, z) => {
-    if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'move', seq: ++seq, x, z }));
+  const move = (x, z, control) => {
+    if (ws.readyState === 1) ws.send(JSON.stringify(control
+      ? {type:'run',seq:++seq,...control}
+      : {type:'move',seq:++seq,x,z}));
   };
-  const update = environmentPlayer(world,move,render((x,z)=>{
-    if (!document.body.classList.contains('custom-game')) move(x,z);
-  }),toast);
+  let base;
+  const update = environmentPlayer(world,move,(msg,id)=>{
+    base??=render((x,z)=>{
+      if (!document.body.classList.contains('custom-game')) move(x,z);
+    });
+    base(msg,id);
+  },toast);
   function connect() {
     ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/v1/live/' + world);
     ws.onclose = () => {
@@ -183,7 +189,7 @@ async function start() {
       if (msg.type === 'welcome') return;
       if (msg.roster) window.dispatchEvent(new CustomEvent('room-roster', { detail: { players: msg.roster, self:id } }));
       delay = 750;
-      $('status').textContent = 'Live';
+      $('status').textContent = document.body.dataset.playable==='true'?'Live':'Loading';
       $('players').textContent = msg.count;
       $('gems').textContent = msg.harvested;
       $('deliveries').textContent = msg.deliveries;

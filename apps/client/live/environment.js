@@ -2,13 +2,18 @@ import { init, parse } from 'es-module-lexer';
 import { validProject } from '../../../packages/protocol/project.js';
 import { rocks } from '../../../packages/protocol/arena.js';
 import bootstrap from './sandbox-boot.js?raw';
+import assetModule from './assets.js?raw';
+import {worldSpec} from '../../../packages/protocol/world.js';
 
 let library;
+let groveArt;
 async function modules(files) {
   if (!validProject(files)) throw Error('Invalid project');
   await init;
   const result = {};
+  const spec=worldSpec(files);
   for (const [name,source] of Object.entries(files)) {
+    if(name==='world.json')continue;
     let code = source;
     for (const {s,e,n,d} of parse(source)[0].reverse()) {
       if (d !== -1 || !n || !(n === 'three' || (n.startsWith('./') && Object.hasOwn(files,n.slice(2)))))
@@ -22,19 +27,36 @@ async function modules(files) {
     return r.text();
   }).catch(e=>{library=null;throw e;});
   result.three=await library;
+  if(spec)result['sdk/world']='export default '+JSON.stringify(spec);
+  if(spec?.assets==='nature'||files['old-growth.js']==='// old-growth-v1'){
+    groveArt??=fetch('/nature-v1.json').then(async r=>{
+      if(!r.ok)throw Error('Old Growth assets unavailable');
+      return JSON.stringify(await r.json());
+    }).catch(e=>{groveArt=null;throw e;});
+    if(spec)result['sdk/assets']=assetModule+'\nexport default await catalog('+await groveArt+');';
+    else result.three+='\nglobalThis.groveAssets='+await groveArt+';\n';
+  }
   return result;
 }
 
-export function sandbox(parent,{preview=false,move,ready,failed}) {
+export function sandbox(parent,{preview=false,watching=false,move,ready,failed}) {
   const frame=document.createElement('iframe');
   frame.sandbox='allow-scripts';
   frame.referrerPolicy='no-referrer';
   frame.title=preview?'Private game preview':'World environment';
   frame.className=preview?'game-preview':'game-live';
+  if(watching){
+    frame.style.pointerEvents='none';
+    frame.className='game-spectator';
+    frame.title='Live world preview';
+    frame.inert=true;
+    frame.tabIndex=-1;
+  }
   frame.allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-write 'none'";
   const nonce=crypto.randomUUID().replaceAll('-','');
   const {port1,port2}=new MessageChannel();
-  let loaded=false, active=false, dead=false, welcome, latest, lastMove=0;
+  let loaded=false, active=false, dead=false, welcome, latest, lastMove=0,grove=false;
+  let burst=0,windowStart=0;
   const timer=setTimeout(fail,120000);
   function dispose() {
     dead=true;
@@ -65,6 +87,12 @@ export function sandbox(parent,{preview=false,move,ready,failed}) {
       clearTimeout(timer);
       ready();
     }
+    if(watching)return;
+    if(active && grove && data?.type==='run' && [data.x,data.z].every(v=>Number.isFinite(v)&&Math.abs(v)<=1)){
+      if(performance.now()-windowStart>=1000){burst=0;windowStart=performance.now()}
+      if(++burst<=60)move(0,0,{x:data.x,z:data.z,fast:!!data.fast,jump:!!data.jump});
+      return;
+    }
     if (active && data?.type==='move' && performance.now()-lastMove>=32 &&
         [data.x,data.z].every(v=>Number.isFinite(v) && Math.abs(v)<=47)) {
       lastMove=performance.now();
@@ -73,12 +101,13 @@ export function sandbox(parent,{preview=false,move,ready,failed}) {
   };
   async function start(files) {
     const sources=await modules(files);
+    grove=!!files['world.json']||files['old-growth.js']==='// old-growth-v1';
     if (dead) return;
     let sent=false;
     frame.onload=()=>{
       if (sent) return fail();
       sent=true;
-      frame.contentWindow.postMessage(sources,'*',[port2]);
+      frame.contentWindow.postMessage({sources,watching},'*',[port2]);
     };
     frame.srcdoc=`<!doctype html><meta charset="utf-8">
       <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}' blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
@@ -133,7 +162,7 @@ export function environmentPlayer(world,move,renderBase,notify) {
   // Never forward chat, editor keystrokes, shortcuts or arbitrary text to a world.
   for (const event of ['keydown','keyup']) window.addEventListener(event,e=>{
     if (!current || e.target!==document.body || e.altKey || e.ctrlKey || e.metaKey ||
-        !/^(Key[WASD]|Arrow(Left|Right|Up|Down)|Space)$/.test(e.code)) return;
+        !/^(Key[WASD]|Arrow(Left|Right|Up|Down)|Space|ShiftLeft|ShiftRight)$/.test(e.code)) return;
     current.input({type:'key',event,code:e.code,key:e.key});
   });
   const blur=()=>current?.input({type:'blur'});
@@ -149,30 +178,32 @@ export function environmentPlayer(world,move,renderBase,notify) {
         document.body.classList.add('custom-game');
         candidate.frame.classList.add('active');
         document.body.dataset.version=String(version);
+        document.body.dataset.playable='true';
       },
       failed:()=>{
         if (candidate===pending) pending=null;
         if (candidate===current) {
           document.body.classList.remove('custom-game');
           current=null;version=-1;
-          renderBase(welcome,welcome.id);
+          document.body.dataset.playable='false';
         }
         retryAfter=Date.now()+15000;
-        notify('World code unavailable. Keeping the previous view.');
+        notify('World unavailable. Retrying…');
       },
     });
     pending=candidate;
     candidate.push(welcome,welcome.id);
     fetch('/v1/environment',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({world,version:target})}).then(r=>r.json())
+      body:JSON.stringify({world,version:target,sdk:2})}).then(r=>r.json())
       .then(({files})=>candidate.start(files)).catch(candidate.fail);
   }
   return (msg,id)=>{
     if(msg.type==='welcome') {
       welcome=msg;
+      if(!current)version=-1;
       current?.push(msg,id);
       pending?.push(msg,id);
-      return renderBase(msg,id);
+      return;
     }
     const r=msg.release;
     if(requested!==(r?.version??-1)) {
@@ -181,13 +212,14 @@ export function environmentPlayer(world,move,renderBase,notify) {
       retryAfter=0;
     }
     if (!r?.environment) {
-      current?.dispose();current=null;version=-1;
+      if(version!==requested)renderBase(welcome,id);
+      document.body.dataset.playable='true';
+      current?.dispose();current=null;version=requested;
       if (document.body.classList.contains('custom-game')) document.body.classList.remove('custom-game');
       return renderBase(msg,id);
     }
     if (r.version!==version && !pending && Date.now()>=retryAfter) activate(r.version);
     pending?.push(msg,id);
     if (current) current.push(msg,id);
-    else renderBase({...msg,release:undefined},id);
   };
 }

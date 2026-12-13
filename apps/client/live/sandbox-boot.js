@@ -6,22 +6,35 @@ function boot() {
     window.removeEventListener('message',start);
     const port=event.ports[0];
     const fail=()=>port.postMessage({type:'failed'});
-    window.addEventListener('error',fail);
+    window.addEventListener('error',event=>{
+      // Resizing the Studio dock may defer a layout notification by one frame.
+      if(!event.error && (event.message==='ResizeObserver loop completed with undelivered notifications.' ||
+          event.message==='ResizeObserver loop limit exceeded'))return;
+      fail();
+    });
     window.addEventListener('unhandledrejection',fail);
     try {
       const imports={};
-      for (const [id,text] of Object.entries(event.data))
+      const {sources,watching}=event.data;
+      for (const [id,text] of Object.entries(sources))
         imports[id]=URL.createObjectURL(new Blob([text],{type:'text/javascript'}));
       const map=document.createElement('script');
       map.type='importmap';
       map.nonce=nonce;
       map.textContent=JSON.stringify({imports});
       document.head.append(map);
+      if(imports['sdk/world'])globalThis.world=(await import(/* @vite-ignore */ 'sdk/world')).default;
+      if(imports['sdk/assets'])globalThis.assets=(await import(/* @vite-ignore */ 'sdk/assets')).default;
       const entry=Object.keys(imports).find(name=>name==='game/scene.js');
       const {render}=await import(/* @vite-ignore */ entry);
-      const update=render((x,z)=>port.postMessage({type:'move',x,z}),{canvas:document.querySelector('canvas')});
+      const control=(x,z,fast,jump)=>port.postMessage({type:'run',x,z,fast,jump});
+      const update=render(watching?null:(x,z)=>port.postMessage({type:'move',x,z}),{watching,control,canvas:document.querySelector('canvas')});
       let first=true;
       port.onmessage=({data:{msg,id}})=>{
+        if(watching && msg.type==='draw'){
+          update.draw?.(performance.now());
+          return;
+        }
         if (msg.type==='key') {
           window.dispatchEvent(new KeyboardEvent(msg.event,{code:msg.code,key:msg.key}));
           return;
@@ -31,6 +44,7 @@ function boot() {
           return;
         }
         update(msg,id);
+        if(watching && msg.type==='frame')update.draw?.(performance.now());
         if (first && msg.type==='frame') {
           first=false;
           // Use the renderer's own clock. Background tabs may suspend animation frames.

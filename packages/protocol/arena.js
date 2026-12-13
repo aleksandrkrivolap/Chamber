@@ -62,16 +62,36 @@ export class Arena {
     if (this.players.delete(id)) this.sim.remove(id);
   }
 
+  // Only the host selects the physics implementation. Keep the same sockets and IDs.
+  switchSimulation(sim) {
+    const previous=this.sim;
+    for(const p of this.players.values()){
+      sim.spawn(p.id,previous.coord(p.id,0),previous.coord(p.id,1),.55);
+      p.x=sim.coord(p.id,0);
+      p.z=sim.coord(p.id,1);
+    }
+    this.sim=sim;
+    previous.dispose?.();
+  }
+
   input(id, data, now = Date.now()) {
     const p = this.players.get(id);
-    if (!p || typeof data !== 'string' || data.length > 192 || now - p.at < 32) return;
-    p.at = now;
+    if (!p || typeof data !== 'string' || data.length > 192) return;
     let m;
     try {
       m = JSON.parse(data);
     } catch {
       return;
     }
+    if(this.sim.grove && m?.type==='run'){
+      if(!Number.isSafeInteger(m.seq)||m.seq<=p.seq||![m.x,m.z].every(v=>Number.isFinite(v)&&Math.abs(v)<=1)
+          || typeof m.fast!=='boolean'||typeof m.jump!=='boolean')return;
+      p.seq=m.seq;
+      this.sim.run(id,m);
+      return;
+    }
+    if (now-p.at<32) return;
+    p.at = now;
     if (
       m?.type !== 'move' ||
       !Number.isSafeInteger(m.seq) ||
@@ -80,6 +100,7 @@ export class Arena {
     )
       return;
     Object.assign(p, { x: m.x, z: m.z, seq: m.seq });
+    if(this.sim.grove)this.sim.move(id,m.x,m.z);
   }
 
   gemsAt(now) {
@@ -110,18 +131,21 @@ export class Arena {
       const x = this.sim.coord(id, 0), z = this.sim.coord(id, 1);
       if (Math.abs(x) < 20 && Math.abs(z) < 16) players.push([id, +x.toFixed(2), +z.toFixed(2)]);
     }
-    return { seconds, players, count: this.players.size, presence: this.presence(),
+    const motion=this.sim.grove ? Object.fromEntries(players.map(([id])=>[id,this.sim.pose(id)])) : undefined;
+    return { seconds, players, count: this.players.size, presence: this.presence(),motion,
+      courier:this.sim.grove ? this.sim.courier() : this.state.active ? courier(seconds) : null,
       active: this.state.active, gems: this.gemsAt(now) };
   }
 
   step(now = Date.now()) {
     const speed = (this.release?.manifest.speed ?? 100) / 100;
-    for (const p of this.players.values()) {
+    if(!this.sim.grove) for (const p of this.players.values()) {
       this.sim.steer(p.id, p.x, p.z);
       if (speed !== 1) this.sim.scale_speed(p.id,speed);
     }
-    this.sim.tick();
-    if (++this.frame % 3) return;
+    if(this.sim.grove)this.sim.tick(this.state.active);
+    else this.sim.tick();
+    if (++this.frame % 3 && !this.sim.grove) return;
     this.advance(now);
     const grid = new Map(),
       key = (x, z) => Math.floor(x / 24) * 32 + Math.floor(z / 24);
@@ -132,8 +156,8 @@ export class Arena {
       const x = this.sim.coord(p.id, 0),
         z = this.sim.coord(p.id, 1);
       for (const [i, gx, gz] of gems)
-        if (ready[i] <= now && (x - gx) ** 2 + (z - gz) ** 2 < 1.4) {
-          ready[i] = now + 30000;
+        if (ready[i] <= now && (x - gx) ** 2 + (z - gz) ** 2 < (this.sim.rules?.pickupRadius??Math.sqrt(1.4))**2 && (!this.sim.grove || this.sim.pose(p.id)[0]<=.96)) {
+          ready[i] = now + (this.sim.rules?.respawn??30)*1000;
           this.state.harvested++;
           p.onHarvest?.(i);
         }
@@ -162,7 +186,8 @@ export class Arena {
             seconds,
             players,
             count: this.players.size,
-            courier: this.state.active ? courier(seconds) : null,
+            courier: this.sim.grove ? this.sim.courier() : this.state.active ? courier(seconds) : null,
+            motion: this.sim.grove ? Object.fromEntries([[0,this.sim.courierPose()],...players.map(([id])=>[id,this.sim.pose(id)])]) : undefined,
             deliveries: this.state.deliveries,
             harvested: this.state.harvested,
             gems: gems.filter(([i]) => ready[i] <= now),

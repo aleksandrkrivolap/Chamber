@@ -49,7 +49,7 @@ function deviceId() {
 // Only a browser on the configured origin may ask for pairing or a specific
 // pending job. Never accept shell arguments, source code or paths over HTTP.
 function serve() {
-  const host='127.0.0.1',port=47821;
+  const host='127.0.0.1',port=local?47822:47821;
   let busy=false;
   const server=createServer(async (req,res)=>{
     const respond=(data,status=200)=>{

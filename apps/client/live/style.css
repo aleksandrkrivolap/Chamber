@@ -35,6 +35,8 @@ body {
 }
 .game-live.active { opacity:1; pointer-events:auto }
 header,footer,output { z-index:2 }
+#logout { position:fixed; bottom:20px; right:16px; z-index:3; opacity:.5 }
+#logout:hover,#logout:focus-visible { opacity:1 }
 @media(max-width:760px) {
   .studio-open .game-live { top:0; height:max(26dvh,calc(100dvh - 650px)) }
 }
