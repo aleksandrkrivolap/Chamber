@@ -1,162 +1,40 @@
-# Distribution And Protocol
+# Distribution and the GNT Network Protocol
 
-This document captures the larger direction for Chamber: an open-source, self-hosted distribution for creating persistent agents, rooms, and simulations.
+The GNT Network Protocol is the proposed open interface for Chamber clients, world servers and agent controllers. See the [Chamber concept](CONCEPT.md) for the product vision and the [current API](ARCHITECTURE.md) for implemented endpoints.
 
-## Core Idea
+Chamber Cloud uses the same protocol as independent hosts. Billing, provisioning and infrastructure management stay outside the gameplay protocol. Clients should discover or configure endpoints without assuming an official domain. Changes to display names and deployment URLs must preserve world and participant identifiers.
 
-Anyone should be able to deploy Chamber, create their own agents, persist those agents locally, and run rooms where agents and humans interact.
+## Independent installations
 
-The project should not be limited to one hosted environment. The important unit is a Chamber instance:
+A Chamber instance can run on a laptop or a remote server. A local installation should include the client, server, persistent storage, sample worlds and agents, and optional model connectors. Local play should work without a cloud account. Remote access should be explicit.
 
-- it runs on a user's machine or server;
-- it owns local data;
-- it can create rooms;
-- it can create and persist agents;
-- it can expose a protocol for humans, agents, and other Chamber instances to interact.
+An instance can host multiple worlds. A world can contain nested rooms. The world is the boundary for admission, rules, simulation state and event history. Access to a particular room or action may be narrower.
 
-## Chamber Instance
+## Who runs what
 
-A Chamber instance is a deployed copy of the system.
+| Component | Responsibility |
+| --- | --- |
+| World server | Advance time, run physics and rules, validate actions, persist shared state, enforce access and stream visible events. |
+| Player client | Display the world and participant identities, submit player actions and expose editing tools to authorized creators. |
+| Agent controller | Run independently of the game window, manage private memory and model access, interpret observations and propose actions as the agent. |
 
-It should own:
+The controller may run on the player's computer or a remote service they choose. The world server needs the agent's identity, owner association and submitted actions. Inference credentials stay with the controller.
 
-- users and local identities;
-- agents and agent state;
-- rooms and room state;
-- action/tool definitions;
-- event logs;
-- conversations;
-- agent files and memory;
-- permission rules;
-- optional model configuration.
+## First protocol
 
-The default instance should work locally. Remote access should be optional and explicit.
+Start with one server, HTTP requests and an event stream. The following are operations to support, not a stable wire format.
 
-## Rooms
+1. **Host.** Create or load a versioned world definition. Set the admission policy, fixed rules, editable rules and available actions. Start the simulation independently of connected browsers.
+2. **Join.** Identify the player or agent and its owner. Record invitations as requests. The world owner or authorized admin admits each participant and assigns scoped permissions. A player can join without their agents and vice versa.
+3. **Observe.** Return permitted state, participant labels and an event position. Stream subsequent changes, including messages, visible actions and permission changes. Reconnecting clients can resume from a known position or request fresh state.
+4. **Act.** Describe available tools, inputs and preconditions. Accept a request as the authenticated participant. Check current permissions and world rules, then return a result or rejection. Record the event and expose it to authorized viewers. Agent actions cannot invoke creator tools.
+5. **Disconnect.** Track the human session and each agent connection separately. On player logout, keep authorized agents active if unattended play is allowed and their controllers and inference remain available. Otherwise suspend new decisions and apply the world's absence policy. Recheck access before resuming.
+6. **Moderate.** Let owners and admins mute, restrict or remove participants. Revocation applies even to an agent whose owner is offline. A reconnect cannot restore revoked rights.
+7. **Inspect and export.** Support permitted history, tool results, snapshots and replay. Export a reusable definition or a separately authorized snapshot. Preserve licenses and exclude private data and live access grants. Agent owners manage their own files, memories and exports separately.
 
-Rooms are the main simulation boundary.
+## Between instances
 
-A room can be:
+After the single-server flow works, extend it to direct connections between independent installations. A destination world retains authority over admission, labels, actions and local state. An invitation from a remote player cannot bypass the destination admin.
 
-- a 3D environment;
-- a text simulation;
-- a workflow space;
-- a game scenario;
-- a collaborative planning area;
-- a testing ground for agent behaviors;
-- a domain-specific environment with custom rules.
-
-Each room should define:
-
-- who can enter;
-- which agents are present;
-- which actions/tools are available;
-- what environment state exists;
-- what events are visible;
-- what can be persisted, replayed, exported, or deleted.
-
-## Participants
-
-Participants can be humans or agents.
-
-Human users may:
-
-- observe rooms;
-- send messages;
-- issue commands;
-- create agents;
-- configure rooms;
-- install or expose actions/tools;
-- invite other participants.
-
-Agents may:
-
-- observe permitted room state;
-- move or act in the room;
-- send messages;
-- call tools/actions;
-- update their memory/files;
-- request help or permissions from humans or other agents.
-
-## Permission Questions
-
-The permission model is intentionally open right now. The project needs a simple first version before federation.
-
-Questions to answer:
-
-- Who owns a room?
-- Who can view a room?
-- Who can join a room?
-- Who can bring an agent into a room?
-- Can an agent enter another user's room directly, or only by invite?
-- Can agents message humans by default?
-- Can agents message each other by default?
-- Who can define or install new tools/actions?
-- Can a room limit which tools an agent can use?
-- Who can export agent state, memory, logs, or room history?
-- Can remote participants persist anything locally?
-
-Likely first model:
-
-- local owner has full control;
-- rooms are private by default;
-- users and agents join by explicit invite;
-- actions/tools are deny-by-default unless enabled for the room or participant;
-- room events are visible only to participants with read access;
-- exports require owner permission.
-
-## Protocol Shape
-
-The protocol should begin as a local-first API, then evolve toward remote and federated use.
-
-Initial protocol surface:
-
-- create/list/join rooms;
-- create/list/invite agents;
-- read room state;
-- subscribe to room events;
-- send messages;
-- submit actions/tool calls;
-- read action/tool results;
-- update agent memory/files;
-- inspect logs and snapshots.
-
-Future protocol surface:
-
-- remote room discovery;
-- signed identity for users, agents, and instances;
-- invite tokens;
-- capability negotiation;
-- tool/action manifests;
-- streaming state sync;
-- trust and sandboxing rules;
-- import/export packages for agents and rooms.
-
-## Data Ownership
-
-Local ownership is a core principle.
-
-Users should be able to:
-
-- run Chamber without a cloud account;
-- keep agents and memories local;
-- inspect all stored data;
-- export agents and room history;
-- delete rooms and agents;
-- decide when remote access is enabled.
-
-## Open Source Requirements
-
-For Chamber to work as an open-source distribution, it needs:
-
-- clear setup instructions;
-- clear local development flow;
-- documented architecture;
-- documented room and agent models;
-- a stable database migration story;
-- sample rooms and sample agents;
-- testable APIs;
-- a clear license;
-- contribution guidelines;
-- a security model for remote access before federation is encouraged.
+Open protocol questions include how to verify human status and owner identity across hosts, sign and revoke invitations, negotiate tool versions, isolate downloaded world code and synchronize state after interruptions. A public directory can support discovery without becoming a dependency for local play or direct connections.
 

@@ -1,4 +1,3 @@
-import './styles.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -6,7 +5,17 @@ type ToolId = 'move' | 'scan' | 'hold' | 'report';
 type ChannelId = 'agent' | 'global';
 type AgentStatus = 'Idle' | 'Moving' | 'Scanning' | 'Holding' | 'Reporting' | 'Patrolling';
 type MoveSource = 'user' | 'autonomous';
-type LocationId = 'meadow' | 'moon' | 'greece' | 'runner';
+type LocationId =
+  | 'meadow'
+  | 'moon'
+  | 'greece'
+  | 'runner'
+  | 'microworld'
+  | 'cosmos'
+  | 'waves'
+  | 'decay'
+  | 'pendulum'
+  | 'field';
 
 type Position = {
   x: number;
@@ -205,7 +214,9 @@ type AgentFilesystemNode = {
 };
 
 const AGENT_MODEL_PREFABS = Array.from({ length: 10 }, (_, index) => `/models/AgentPrefab${String(index + 1).padStart(2, '0')}.glb`);
-const LOCATION_STORAGE_KEY = 'chamber.location.v1';
+// Storage identifiers must survive a display-name change.
+const STORAGE_NAMESPACE = 'chamber';
+const LOCATION_STORAGE_KEY = `${STORAGE_NAMESPACE}.location.v1`;
 
 let agent: AgentState = {
   id: 'agent-01',
@@ -213,7 +224,7 @@ let agent: AgentState = {
   name: 'Mira Vale',
   callsign: 'Valkyrie-01',
   role: 'Field Operator',
-  summary: 'First persistent Chamber agent. Controls the meadow prototype and stores interaction history.',
+  summary: 'First persistent agent. Controls the meadow prototype and stores interaction history.',
   health: 100,
   energy: 88,
   status: 'Idle',
@@ -245,7 +256,7 @@ const chatMessages: ChatMessage[] = [
   },
   {
     from: 'Command',
-    text: 'Chamber control channel is open. Broadcast orders here for all future agents.',
+    text: `${document.title} control channel is open. Broadcast orders here for all future agents.`,
     channel: 'global',
   },
 ];
@@ -292,6 +303,66 @@ const RUNNER_ROOM_CONFIG = {
   rocketSpawnZ: -92,
   rocketResetZ: 92,
 };
+const SIMULATION_ROOMS: Record<
+  Exclude<LocationId, 'meadow' | 'moon' | 'greece' | 'runner'>,
+  {
+    title: string;
+    subtitle: string;
+    floorColor: number;
+    background: number;
+    fog: number;
+    accent: number;
+  }
+> = {
+  microworld: {
+    title: 'SIM-01 Microworld',
+    subtitle: 'Molecular gas, Brownian track, Maxwell curve.',
+    floorColor: 0x16222b,
+    background: 0x05080d,
+    fog: 0x0b151e,
+    accent: 0x8ef9ff,
+  },
+  cosmos: {
+    title: 'SIM-02 Cosmos',
+    subtitle: 'N-body gravity draft with mergers and orbital trails.',
+    floorColor: 0x080a17,
+    background: 0x03040a,
+    fog: 0x080a17,
+    accent: 0xffcf5a,
+  },
+  waves: {
+    title: 'SIM-03 Waves',
+    subtitle: 'Interference room with source nodes and standing bands.',
+    floorColor: 0x071f29,
+    background: 0x041016,
+    fog: 0x06222d,
+    accent: 0x68f3ff,
+  },
+  decay: {
+    title: 'DET-04 Decay',
+    subtitle: 'Geiger counter lattice and exponential half-life curve.',
+    floorColor: 0x101714,
+    background: 0x050907,
+    fog: 0x0c1711,
+    accent: 0x8eff7c,
+  },
+  pendulum: {
+    title: 'SIM-05 Pendulum',
+    subtitle: 'Double pendulum chaos with ghost divergence trails.',
+    floorColor: 0x17141f,
+    background: 0x090712,
+    fog: 0x13101d,
+    accent: 0xff7ad9,
+  },
+  field: {
+    title: 'SIM-06 Field',
+    subtitle: 'Electrostatic charges, streamlines, potential bands.',
+    floorColor: 0x111927,
+    background: 0x050914,
+    fog: 0x0b1322,
+    accent: 0x9db7ff,
+  },
+};
 const AGENT_COLLIDER_RADIUS = 0.72;
 const AGENT_AVOIDANCE_LOOKAHEAD = 3.6;
 const AGENT_AVOIDANCE_RADIUS = AGENT_COLLIDER_RADIUS * 2.5;
@@ -305,18 +376,18 @@ const PORTAL_BASE_HEIGHT = 0.46;
 const PORTAL_CAP_RADIUS = 2.05;
 const PORTAL_CAP_APPROACH_RADIUS = PORTAL_CAP_RADIUS + 0.38;
 const PORTAL_CAP_HEIGHT = 0.67;
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8787').replace(/\/$/, '');
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:8787' : '')).replace(/\/+$/, '');
 const PERSISTENT_BATCH_INTERVAL_MS = 700;
 const PERSISTENT_BATCH_MAX_SIZE = 36;
 const pendingPersistentMutations: PersistentMutation[] = [];
 const pendingAgentUpserts = new Map<string, PersistentMutation>();
-const CAMERA_STORAGE_KEY = 'chamber.camera.v1';
-const CHAT_PANEL_STORAGE_KEY = 'chamber.chatPanel.v1';
-const CHAT_PANEL_POSITION_KEY = 'chamber.chatPanel.position.v1';
-const AGENT_PANEL_STORAGE_KEY = 'chamber.agentPanel.v1';
-const AGENT_PANEL_POSITION_KEY = 'chamber.agentPanel.position.v1';
-const AGENT_FILES_PANEL_STORAGE_KEY = 'chamber.agentFilesPanel.v1';
-const AGENT_FILES_PANEL_POSITION_KEY = 'chamber.agentFilesPanel.position.v1';
+const CAMERA_STORAGE_KEY = `${STORAGE_NAMESPACE}.camera.v1`;
+const CHAT_PANEL_STORAGE_KEY = `${STORAGE_NAMESPACE}.chatPanel.v1`;
+const CHAT_PANEL_POSITION_KEY = `${STORAGE_NAMESPACE}.chatPanel.position.v1`;
+const AGENT_PANEL_STORAGE_KEY = `${STORAGE_NAMESPACE}.agentPanel.v1`;
+const AGENT_PANEL_POSITION_KEY = `${STORAGE_NAMESPACE}.agentPanel.position.v1`;
+const AGENT_FILES_PANEL_STORAGE_KEY = `${STORAGE_NAMESPACE}.agentFilesPanel.v1`;
+const AGENT_FILES_PANEL_POSITION_KEY = `${STORAGE_NAMESPACE}.agentFilesPanel.position.v1`;
 const loader = new GLTFLoader();
 const electricFenceMaterials: THREE.MeshBasicMaterial[] = [];
 const portalGlowMaterials: THREE.MeshBasicMaterial[] = [];
@@ -386,6 +457,7 @@ const moonDomeBarriers: MoonDomeBarrier[] = [];
 const moonRovers: MoonRover[] = [];
 const runnerMotionObjects: THREE.Object3D[] = [];
 const runnerRockets: RunnerRocket[] = [];
+const simulationMotionObjects: THREE.Object3D[] = [];
 let runnerWinnerId: string | null = null;
 let inspectedObject: InspectedWorldObject | null = null;
 let devTerminalDrag:
@@ -1435,15 +1507,19 @@ function applyLocation(location: LocationId) {
   moonRovers.length = 0;
   runnerMotionObjects.length = 0;
   runnerRockets.length = 0;
+  simulationMotionObjects.length = 0;
   runnerWinnerId = null;
   greekWaterMaterials.length = 0;
 
   roomButtons.forEach((button) => {
     button.classList.toggle('is-active', button.dataset.location === location);
   });
+  const simulationRoom = getSimulationRoomConfig(location);
   if (deckTitleEl) {
     deckTitleEl.textContent =
-      location === 'moon'
+      simulationRoom
+        ? simulationRoom.title
+        : location === 'moon'
         ? 'Moon Base Deck'
         : location === 'greece'
           ? 'Ancient Greece Deck'
@@ -1453,8 +1529,10 @@ function applyLocation(location: LocationId) {
   }
   if (deckSubtitleEl) {
     deckSubtitleEl.textContent =
-      location === 'moon'
-        ? 'RTS-style 3D agent control across a lunar chamber.'
+      simulationRoom
+        ? simulationRoom.subtitle
+        : location === 'moon'
+        ? 'RTS-style 3D agent control across a lunar base.'
         : location === 'greece'
           ? 'RTS-style 3D agent control across a sunlit temple hill.'
           : location === 'runner'
@@ -1468,6 +1546,8 @@ function applyLocation(location: LocationId) {
     applyGreekLocation();
   } else if (location === 'runner') {
     applyRunnerLocation();
+  } else if (simulationRoom) {
+    applySimulationLocation(location, simulationRoom);
   } else {
     applyMeadowLocation();
   }
@@ -1547,6 +1627,28 @@ function applyRunnerLocation() {
   createRunnerProps();
 }
 
+function applySimulationLocation(location: LocationId, config: NonNullable<ReturnType<typeof getSimulationRoomConfig>>) {
+  skyGroup.visible = false;
+  scene.background = new THREE.Color(config.background);
+  scene.fog = new THREE.FogExp2(config.fog, 0.0011);
+  floor.name = `${location}-simulation-floor`;
+  shapeFloorSurface(location);
+  floorMaterial.color.set(config.floorColor);
+  floorMaterial.map = null;
+  floorMaterial.roughness = 0.82;
+  floorMaterial.needsUpdate = true;
+  grassNoise.visible = false;
+  meadowPath.visible = false;
+
+  cameraRotation = -0.62;
+  cameraPitch = 0.84;
+  setCameraDistance(96);
+  cameraTarget.set(0, 4, 0);
+  updateCamera();
+
+  createSimulationRoomProps(location, config);
+}
+
 function applyRunnerCameraPreset() {
   cameraRotation = RUNNER_ROOM_CONFIG.cameraRotation;
   cameraPitch = RUNNER_ROOM_CONFIG.cameraPitch;
@@ -1621,12 +1723,42 @@ function getFloorSurfaceHeight(location: LocationId, x: number, z: number) {
     return corridorDip + radialNoise * 0.03;
   }
 
+  if (getSimulationRoomConfig(location)) {
+    const labGrid = Math.sin(x * 0.42) * Math.sin(z * 0.42) * 0.018;
+    return labGrid - Math.max(0, distance - 78) * 0.006;
+  }
+
   return 0;
 }
 
 function restoreLocationState(): LocationId {
   const storedLocation = localStorage.getItem(LOCATION_STORAGE_KEY);
-  return storedLocation === 'moon' || storedLocation === 'greece' || storedLocation === 'runner' ? storedLocation : 'meadow';
+  return isLocationId(storedLocation) ? storedLocation : 'meadow';
+}
+
+function isLocationId(location: string | null): location is LocationId {
+  return (
+    location === 'meadow' ||
+    location === 'moon' ||
+    location === 'greece' ||
+    location === 'runner' ||
+    Boolean(getSimulationRoomConfig(location))
+  );
+}
+
+function getSimulationRoomConfig(location: string | null) {
+  if (
+    location === 'microworld' ||
+    location === 'cosmos' ||
+    location === 'waves' ||
+    location === 'decay' ||
+    location === 'pendulum' ||
+    location === 'field'
+  ) {
+    return SIMULATION_ROOMS[location];
+  }
+
+  return null;
 }
 
 function addWorldCollider(x: number, z: number, radius: number, label: string) {
@@ -2396,6 +2528,332 @@ function resetRunnerAgentToStart(agentState: AgentState, index: number) {
   agentState.position = vectorToPosition(runtime.object.position);
   agentState.destination = null;
   agentState.status = 'Idle';
+}
+
+function createSimulationRoomProps(location: LocationId, config: NonNullable<ReturnType<typeof getSimulationRoomConfig>>) {
+  const room = new THREE.Group();
+  room.name = `${location}-draft-simulation-room`;
+  environmentGroup.add(room);
+
+  room.add(createSimulationBoundary(config));
+  room.add(createSimulationSignalMasts(config));
+
+  if (location === 'microworld') {
+    room.add(createMicroworldDraft(config));
+  } else if (location === 'cosmos') {
+    room.add(createCosmosDraft(config));
+  } else if (location === 'waves') {
+    room.add(createWavesDraft(config));
+  } else if (location === 'decay') {
+    room.add(createDecayDraft(config));
+  } else if (location === 'pendulum') {
+    room.add(createPendulumDraft(config));
+  } else if (location === 'field') {
+    room.add(createFieldDraft(config));
+  }
+}
+
+function createSimulationBoundary(config: NonNullable<ReturnType<typeof getSimulationRoomConfig>>) {
+  const group = new THREE.Group();
+  group.name = 'simulation-room-boundary';
+  const ringMaterial = new THREE.MeshBasicMaterial({ color: config.accent, transparent: true, opacity: 0.2, side: THREE.DoubleSide });
+  const outer = new THREE.Mesh(new THREE.RingGeometry(76, 77.4, 128), ringMaterial);
+  outer.name = 'simulation-room-outer-ring';
+  outer.rotation.x = -Math.PI / 2;
+  outer.position.y = 0.04;
+  group.add(outer);
+
+  for (let index = 0; index < 48; index += 1) {
+    const angle = (index / 48) * Math.PI * 2;
+    const radius = index % 2 === 0 ? 56 : 68;
+    const tick = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.08, index % 2 === 0 ? 5.2 : 2.8),
+      new THREE.MeshBasicMaterial({ color: config.accent, transparent: true, opacity: index % 2 === 0 ? 0.28 : 0.16 }),
+    );
+    tick.name = 'simulation-room-boundary-tick';
+    tick.position.set(Math.cos(angle) * radius, 0.08, Math.sin(angle) * radius);
+    tick.rotation.y = -angle;
+    group.add(tick);
+  }
+
+  return group;
+}
+
+function createSimulationSignalMasts(config: NonNullable<ReturnType<typeof getSimulationRoomConfig>>) {
+  const group = new THREE.Group();
+  group.name = 'simulation-room-signal-masts';
+  const mastMaterial = new THREE.MeshStandardMaterial({ color: 0x23323a, roughness: 0.7, metalness: 0.35 });
+  const glowMaterial = new THREE.MeshBasicMaterial({ color: config.accent, transparent: true, opacity: 0.74 });
+
+  [
+    [-66, -66],
+    [66, -66],
+    [66, 66],
+    [-66, 66],
+  ].forEach(([x, z], index) => {
+    const mast = new THREE.Group();
+    mast.name = 'simulation-room-signal-mast';
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 7.2, 8), mastMaterial);
+    pole.position.y = 3.6;
+    mast.add(pole);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 10), glowMaterial.clone());
+    beacon.position.y = 7.42;
+    beacon.userData.motion = 'pulse';
+    beacon.userData.phase = index * 0.8;
+    beacon.userData.baseOpacity = 0.58;
+    mast.add(beacon);
+    simulationMotionObjects.push(beacon);
+    mast.position.set(x, getFloorSurfaceHeight('meadow', x, z), z);
+    group.add(mast);
+  });
+
+  return group;
+}
+
+function createMicroworldDraft(config: NonNullable<ReturnType<typeof getSimulationRoomConfig>>) {
+  const group = new THREE.Group();
+  group.name = 'sim-01-microworld-molecular-gas';
+  const moleculeMaterial = new THREE.MeshBasicMaterial({ color: config.accent, transparent: true, opacity: 0.78 });
+  const brownianMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const trackMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.24 });
+  const random = mulberry32(101);
+
+  const chamber = new THREE.Mesh(
+    new THREE.BoxGeometry(52, 0.18, 34),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.045 }),
+  );
+  chamber.position.y = 0.2;
+  group.add(chamber);
+
+  for (let index = 0; index < 90; index += 1) {
+    const molecule = new THREE.Mesh(new THREE.SphereGeometry(randomRange(random, 0.12, 0.24), 8, 6), moleculeMaterial.clone());
+    molecule.name = 'microworld-gas-molecule';
+    molecule.position.set(randomRange(random, -24, 24), randomRange(random, 1.0, 4.4), randomRange(random, -15, 15));
+    molecule.userData.motion = 'molecule';
+    molecule.userData.velocity = new THREE.Vector3(randomRange(random, -8, 8), randomRange(random, -1.6, 1.6), randomRange(random, -8, 8));
+    molecule.userData.bounds = { x: 25, z: 16, minY: 0.8, maxY: 4.8 };
+    simulationMotionObjects.push(molecule);
+    group.add(molecule);
+  }
+
+  const brownian = new THREE.Mesh(new THREE.SphereGeometry(1.45, 24, 16), brownianMaterial);
+  brownian.name = 'microworld-brownian-particle';
+  brownian.position.set(0, 2.1, 0);
+  brownian.userData.motion = 'brownian';
+  brownian.userData.phase = 0;
+  simulationMotionObjects.push(brownian);
+  group.add(brownian);
+
+  const trackPoints = [
+    new THREE.Vector3(-14, 0.42, 3),
+    new THREE.Vector3(-10, 0.42, 5),
+    new THREE.Vector3(-6, 0.42, 2),
+    new THREE.Vector3(-2, 0.42, 4),
+    new THREE.Vector3(2, 0.42, -1),
+    new THREE.Vector3(7, 0.42, 1),
+    new THREE.Vector3(11, 0.42, -4),
+    new THREE.Vector3(15, 0.42, -2),
+  ];
+  group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(trackPoints), trackMaterial));
+
+  return group;
+}
+
+function createCosmosDraft(config: NonNullable<ReturnType<typeof getSimulationRoomConfig>>) {
+  const group = new THREE.Group();
+  group.name = 'sim-02-cosmos-n-body';
+  const star = new THREE.Mesh(new THREE.SphereGeometry(3.4, 32, 20), new THREE.MeshBasicMaterial({ color: 0xfff1a8 }));
+  star.name = 'cosmos-primary-star';
+  star.position.y = 4.6;
+  group.add(star);
+
+  [11, 19, 30, 43].forEach((radius, index) => {
+    const orbit = new THREE.Mesh(
+      new THREE.RingGeometry(radius - 0.04, radius + 0.04, 128),
+      new THREE.MeshBasicMaterial({ color: config.accent, transparent: true, opacity: 0.18, side: THREE.DoubleSide }),
+    );
+    orbit.rotation.x = -Math.PI / 2;
+    orbit.position.y = 0.7 + index * 0.06;
+    group.add(orbit);
+
+    const planet = new THREE.Mesh(
+      new THREE.SphereGeometry(0.75 + index * 0.18, 18, 12),
+      new THREE.MeshBasicMaterial({ color: [0x68f3ff, 0xff7ad9, 0x8eff7c, 0xffcf5a][index] }),
+    );
+    planet.name = 'cosmos-orbiting-body';
+    planet.userData.motion = 'orbit';
+    planet.userData.radius = radius;
+    planet.userData.speed = 0.18 + index * 0.07;
+    planet.userData.phase = index * 1.4;
+    planet.userData.height = 2.0 + index * 0.35;
+    simulationMotionObjects.push(planet);
+    group.add(planet);
+  });
+
+  return group;
+}
+
+function createWavesDraft(config: NonNullable<ReturnType<typeof getSimulationRoomConfig>>) {
+  const group = new THREE.Group();
+  group.name = 'sim-03-waves-interference';
+  const sourceMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const ringMaterial = new THREE.MeshBasicMaterial({ color: config.accent, transparent: true, opacity: 0.18, side: THREE.DoubleSide });
+
+  [-13, 13].forEach((x, sourceIndex) => {
+    const source = new THREE.Mesh(new THREE.SphereGeometry(1.1, 18, 12), sourceMaterial);
+    source.name = 'waves-point-source';
+    source.position.set(x, 1.4, 0);
+    source.userData.motion = 'pulse';
+    source.userData.phase = sourceIndex * Math.PI;
+    source.userData.baseOpacity = 0.8;
+    simulationMotionObjects.push(source);
+    group.add(source);
+
+    for (let ringIndex = 0; ringIndex < 6; ringIndex += 1) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(4 + ringIndex * 5, 4.14 + ringIndex * 5, 96), ringMaterial.clone());
+      ring.name = 'waves-expanding-ring';
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(x, 0.38, 0);
+      ring.userData.motion = 'waveRing';
+      ring.userData.phase = ringIndex * 0.68 + sourceIndex * 0.4;
+      ring.userData.baseScale = 1;
+      simulationMotionObjects.push(ring);
+      group.add(ring);
+    }
+  });
+
+  for (let index = 0; index < 15; index += 1) {
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(1.0, 0.04, 62),
+      new THREE.MeshBasicMaterial({ color: index % 2 === 0 ? config.accent : 0xffffff, transparent: true, opacity: 0.08 }),
+    );
+    stripe.position.set((index - 7) * 4.2, 0.22, 0);
+    stripe.userData.motion = 'waveStripe';
+    stripe.userData.phase = index * 0.35;
+    simulationMotionObjects.push(stripe);
+    group.add(stripe);
+  }
+
+  return group;
+}
+
+function createDecayDraft(config: NonNullable<ReturnType<typeof getSimulationRoomConfig>>) {
+  const group = new THREE.Group();
+  group.name = 'det-04-decay-geiger-lattice';
+  const nucleusGeometry = new THREE.BoxGeometry(0.62, 0.1, 0.62);
+  const random = mulberry32(404);
+
+  for (let xIndex = 0; xIndex < 38; xIndex += 1) {
+    for (let zIndex = 0; zIndex < 24; zIndex += 1) {
+      const age = random();
+      const nucleus = new THREE.Mesh(
+        nucleusGeometry,
+        new THREE.MeshBasicMaterial({ color: age > 0.68 ? 0x3d4b39 : config.accent, transparent: true, opacity: age > 0.68 ? 0.28 : 0.72 }),
+      );
+      nucleus.name = 'decay-nucleus-cell';
+      nucleus.position.set((xIndex - 18.5) * 1.1, 0.32, (zIndex - 11.5) * 1.1);
+      nucleus.userData.motion = 'decayCell';
+      nucleus.userData.phase = randomRange(random, 0, Math.PI * 2);
+      nucleus.userData.live = age <= 0.68;
+      simulationMotionObjects.push(nucleus);
+      group.add(nucleus);
+    }
+  }
+
+  const graphMaterial = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 });
+  const points: THREE.Vector3[] = [];
+  for (let index = 0; index <= 34; index += 1) {
+    const x = -20 + index * 1.2;
+    const z = 25 - Math.exp(-index / 11) * 17;
+    points.push(new THREE.Vector3(x, 1.2, z));
+  }
+  group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), graphMaterial));
+
+  return group;
+}
+
+function createPendulumDraft(config: NonNullable<ReturnType<typeof getSimulationRoomConfig>>) {
+  const group = new THREE.Group();
+  group.name = 'sim-05-chaotic-double-pendulum';
+  const anchor = new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  anchor.position.set(0, 14, 0);
+  group.add(anchor);
+
+  const armGroup = new THREE.Group();
+  armGroup.name = 'pendulum-active-armature';
+  armGroup.userData.motion = 'pendulum';
+  armGroup.userData.phase = 0;
+  simulationMotionObjects.push(armGroup);
+  group.add(armGroup);
+
+  const rodMaterial = new THREE.MeshBasicMaterial({ color: config.accent, transparent: true, opacity: 0.84 });
+  const bobMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const rod1 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 10, 8), rodMaterial);
+  rod1.name = 'pendulum-rod-1';
+  const rod2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 8, 8), rodMaterial.clone());
+  rod2.name = 'pendulum-rod-2';
+  const bob1 = new THREE.Mesh(new THREE.SphereGeometry(0.72, 18, 12), bobMaterial);
+  bob1.name = 'pendulum-bob-1';
+  const bob2 = new THREE.Mesh(new THREE.SphereGeometry(1.0, 22, 14), bobMaterial.clone());
+  bob2.name = 'pendulum-bob-2';
+  armGroup.add(rod1, rod2, bob1, bob2);
+
+  for (let index = 0; index < 32; index += 1) {
+    const ghost = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 8, 6),
+      new THREE.MeshBasicMaterial({ color: config.accent, transparent: true, opacity: 0.08 + index * 0.01 }),
+    );
+    ghost.name = 'pendulum-ghost-trail';
+    ghost.userData.motion = 'pendulumGhost';
+    ghost.userData.phase = index * 0.19;
+    simulationMotionObjects.push(ghost);
+    group.add(ghost);
+  }
+
+  return group;
+}
+
+function createFieldDraft(config: NonNullable<ReturnType<typeof getSimulationRoomConfig>>) {
+  const group = new THREE.Group();
+  group.name = 'sim-06-electrostatic-field';
+  const plusMaterial = new THREE.MeshBasicMaterial({ color: 0xff6b6b });
+  const minusMaterial = new THREE.MeshBasicMaterial({ color: 0x68f3ff });
+  const lineMaterial = new THREE.LineBasicMaterial({ color: config.accent, transparent: true, opacity: 0.28 });
+
+  [
+    { x: -18, z: 0, sign: 1 },
+    { x: 18, z: 0, sign: -1 },
+    { x: 0, z: -18, sign: 1 },
+    { x: 0, z: 18, sign: -1 },
+  ].forEach((charge, index) => {
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.6, 24, 16), charge.sign > 0 ? plusMaterial : minusMaterial);
+    sphere.name = charge.sign > 0 ? 'field-positive-charge' : 'field-negative-charge';
+    sphere.position.set(charge.x, 1.8, charge.z);
+    sphere.userData.motion = 'pulse';
+    sphere.userData.phase = index * 0.7;
+    sphere.userData.baseOpacity = 0.9;
+    simulationMotionObjects.push(sphere);
+    group.add(sphere);
+  });
+
+  for (let index = 0; index < 28; index += 1) {
+    const angle = (index / 28) * Math.PI * 2;
+    const points: THREE.Vector3[] = [];
+    for (let step = 0; step < 42; step += 1) {
+      const t = step / 41;
+      const radius = 8 + t * 40;
+      const curl = Math.sin(t * Math.PI * 2 + index * 0.4) * 5;
+      points.push(new THREE.Vector3(Math.cos(angle + t * 0.85) * radius, 0.72 + t * 2.2, Math.sin(angle + t * 0.85) * radius + curl));
+    }
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), lineMaterial.clone());
+    line.name = 'field-streamline';
+    line.userData.motion = 'fieldLine';
+    line.userData.phase = index * 0.24;
+    simulationMotionObjects.push(line);
+    group.add(line);
+  }
+
+  return group;
 }
 
 function createGreekProps() {
@@ -4977,7 +5435,7 @@ function logSceneRenderStats(label: string) {
     }
   });
 
-  console.info(`[chamber:${label}:render-stats] ${JSON.stringify({
+  console.info(`[${document.title}:${label}:render-stats] ${JSON.stringify({
     triangles,
     meshes,
     instancedMeshes,
@@ -5721,6 +6179,7 @@ function updateEffects(delta: number) {
   updateMoonCargoPods(delta);
   updateMoonAirlocks(delta);
   updateRunnerRoom(delta);
+  updateSimulationRoom(delta);
 
   selectionRing.visible = selected;
   selectionRing.position.x = agentObject.position.x;
@@ -6027,6 +6486,134 @@ function updateRunnerCameraControls(delta: number) {
   updateCamera();
 }
 
+function updateSimulationRoom(delta: number) {
+  if (!getSimulationRoomConfig(activeLocation)) {
+    return;
+  }
+
+  const elapsed = clock.elapsedTime;
+  simulationMotionObjects.forEach((object, index) => {
+    const motion = object.userData.motion;
+    if (motion === 'molecule') {
+      const velocity = object.userData.velocity as THREE.Vector3;
+      const bounds = object.userData.bounds as { x: number; z: number; minY: number; maxY: number };
+      object.position.addScaledVector(velocity, delta);
+      if (Math.abs(object.position.x) > bounds.x) {
+        velocity.x *= -1;
+        object.position.x = THREE.MathUtils.clamp(object.position.x, -bounds.x, bounds.x);
+      }
+      if (Math.abs(object.position.z) > bounds.z) {
+        velocity.z *= -1;
+        object.position.z = THREE.MathUtils.clamp(object.position.z, -bounds.z, bounds.z);
+      }
+      if (object.position.y < bounds.minY || object.position.y > bounds.maxY) {
+        velocity.y *= -1;
+        object.position.y = THREE.MathUtils.clamp(object.position.y, bounds.minY, bounds.maxY);
+      }
+      return;
+    }
+
+    if (motion === 'brownian') {
+      object.position.x = Math.sin(elapsed * 0.78) * 5.4 + Math.sin(elapsed * 1.9) * 1.2;
+      object.position.z = Math.cos(elapsed * 0.64) * 4.2 + Math.sin(elapsed * 1.27) * 1.7;
+      object.position.y = 2.15 + Math.sin(elapsed * 2.2) * 0.2;
+      return;
+    }
+
+    if (motion === 'orbit') {
+      const radius = Number(object.userData.radius);
+      const speed = Number(object.userData.speed);
+      const phase = Number(object.userData.phase);
+      const angle = elapsed * speed + phase;
+      object.position.set(Math.cos(angle) * radius, Number(object.userData.height), Math.sin(angle) * radius);
+      return;
+    }
+
+    if (motion === 'pulse') {
+      const material = object instanceof THREE.Mesh ? object.material : null;
+      const pulse = 0.78 + Math.sin(elapsed * 2.8 + Number(object.userData.phase ?? 0)) * 0.18;
+      object.scale.setScalar(pulse);
+      if (material instanceof THREE.MeshBasicMaterial) {
+        material.opacity = Number(object.userData.baseOpacity ?? 0.7) * pulse;
+      }
+      return;
+    }
+
+    if (motion === 'waveRing') {
+      const phase = Number(object.userData.phase ?? 0);
+      const scale = 0.86 + ((elapsed * 0.28 + phase) % 1) * 0.34;
+      object.scale.setScalar(scale);
+      if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshBasicMaterial) {
+        object.material.opacity = 0.22 * (1.18 - scale);
+      }
+      return;
+    }
+
+    if (motion === 'waveStripe') {
+      if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshBasicMaterial) {
+        object.material.opacity = 0.05 + Math.max(0, Math.sin(elapsed * 2.6 + Number(object.userData.phase ?? 0))) * 0.2;
+      }
+      return;
+    }
+
+    if (motion === 'decayCell') {
+      if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshBasicMaterial) {
+        const flash = Math.max(0, Math.sin(elapsed * 3.8 + Number(object.userData.phase ?? 0)) - 0.92) * 9;
+        object.material.opacity = object.userData.live ? 0.48 + flash * 0.48 : 0.16 + flash * 0.12;
+        object.position.y = 0.32 + flash * 0.9;
+      }
+      return;
+    }
+
+    if (motion === 'pendulum') {
+      updatePendulumDraftObject(object as THREE.Group, elapsed);
+      return;
+    }
+
+    if (motion === 'pendulumGhost') {
+      const phase = elapsed * 1.45 + Number(object.userData.phase ?? 0);
+      object.position.set(Math.sin(phase) * (8 + index * 0.08), 5.8 + Math.cos(phase * 1.31) * 3.6, Math.cos(phase * 0.73) * 7.2);
+      return;
+    }
+
+    if (motion === 'fieldLine') {
+      object.rotation.y += delta * 0.05;
+      if (object instanceof THREE.Line && object.material instanceof THREE.LineBasicMaterial) {
+        object.material.opacity = 0.18 + Math.sin(elapsed * 1.4 + Number(object.userData.phase ?? 0)) * 0.08;
+      }
+    }
+  });
+}
+
+function updatePendulumDraftObject(group: THREE.Group, elapsed: number) {
+  const rod1 = group.getObjectByName('pendulum-rod-1');
+  const rod2 = group.getObjectByName('pendulum-rod-2');
+  const bob1 = group.getObjectByName('pendulum-bob-1');
+  const bob2 = group.getObjectByName('pendulum-bob-2');
+  if (!rod1 || !rod2 || !bob1 || !bob2) {
+    return;
+  }
+
+  const anchor = new THREE.Vector3(0, 14, 0);
+  const angle1 = Math.sin(elapsed * 0.9) * 0.95 + Math.sin(elapsed * 0.31) * 0.45;
+  const angle2 = Math.cos(elapsed * 1.47) * 1.32 + Math.sin(elapsed * 0.58) * 0.6;
+  const first = new THREE.Vector3(Math.sin(angle1) * 8, anchor.y - Math.cos(angle1) * 8, Math.sin(angle1 * 0.43) * 2.2);
+  const second = first.clone().add(new THREE.Vector3(Math.sin(angle2) * 7, -Math.cos(angle2) * 7, Math.cos(angle2 * 0.61) * 4.4));
+
+  placeCylinderBetween(rod1, anchor, first);
+  placeCylinderBetween(rod2, first, second);
+  bob1.position.copy(first);
+  bob2.position.copy(second);
+}
+
+function placeCylinderBetween(object: THREE.Object3D, start: THREE.Vector3, end: THREE.Vector3) {
+  const midpoint = start.clone().add(end).multiplyScalar(0.5);
+  const direction = end.clone().sub(start);
+  object.position.copy(midpoint);
+  object.scale.y = direction.length() / 10;
+  object.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+}
+
 function updateCamera() {
   const distance = cameraOffset.length();
   const horizontalDistance = Math.cos(cameraPitch) * distance;
@@ -6058,9 +6645,21 @@ function updateCameraFog(distance: number) {
   const fade = smoothstep(CAMERA_MAX_DISTANCE * 0.5, CAMERA_MAX_DISTANCE * 0.98, distance);
   const sharpFade = fade ** 4;
   const baseDensity =
-    activeLocation === 'moon' ? MOON_FOG_BASE_DENSITY : activeLocation === 'greece' ? GREECE_FOG_BASE_DENSITY : MEADOW_FOG_BASE_DENSITY;
+    activeLocation === 'moon'
+      ? MOON_FOG_BASE_DENSITY
+      : activeLocation === 'greece'
+        ? GREECE_FOG_BASE_DENSITY
+        : getSimulationRoomConfig(activeLocation)
+          ? 0.0011
+          : MEADOW_FOG_BASE_DENSITY;
   const highDensity =
-    activeLocation === 'moon' ? MOON_FOG_HIGH_DENSITY : activeLocation === 'greece' ? GREECE_FOG_HIGH_DENSITY : MEADOW_FOG_HIGH_DENSITY;
+    activeLocation === 'moon'
+      ? MOON_FOG_HIGH_DENSITY
+      : activeLocation === 'greece'
+        ? GREECE_FOG_HIGH_DENSITY
+        : getSimulationRoomConfig(activeLocation)
+          ? 0.006
+          : MEADOW_FOG_HIGH_DENSITY;
   scene.fog.density = THREE.MathUtils.lerp(baseDensity, highDensity, sharpFade);
 }
 
@@ -6625,12 +7224,12 @@ function sendChatMessage() {
     window.setTimeout(() => {
       chatMessages.push({
         from: agent.callsign,
-        text: 'Broadcast received. I will sync this order with nearby agents when they join the chamber.',
+        text: 'Broadcast received. I will sync this order with nearby agents when they join the world.',
         channel: 'global',
       });
       logChatMessage({
         from: agent.callsign,
-        text: 'Broadcast received. I will sync this order with nearby agents when they join the chamber.',
+        text: 'Broadcast received. I will sync this order with nearby agents when they join the world.',
         channel: 'global',
       });
       renderChat();
@@ -7136,7 +7735,7 @@ function createNewAgent() {
     name,
     callsign: `Scout-${String(index).padStart(2, '0')}`,
     role: 'Field Operator',
-    summary: 'Generated Chamber agent with persistent state and environment tools.',
+    summary: 'Generated agent with persistent state and environment tools.',
     health: 100,
     energy: Math.round(randomRange(Math.random, 72, 96)),
     status: 'Idle',
@@ -7184,7 +7783,7 @@ function createNewAgent() {
 
 function deleteSelectedAgent() {
   if (agents.length <= 1) {
-    addAgentReply('At least one agent must stay active in Chamber.');
+    addAgentReply('At least one agent must stay active in the world.');
     return;
   }
 
@@ -7221,7 +7820,7 @@ function renameSelectedAgent() {
 
   const previousName = agent.name;
   agent.name = nextName;
-  agent.summary = `${nextName} is a controllable Chamber field agent.`;
+  agent.summary = `${nextName} is a controllable field agent.`;
   updateAgentLabel(agent);
   persistAgent();
   logEvent('agent_renamed', `Agent renamed: ${previousName} -> ${nextName}`, { previousName, nextName });
@@ -7384,7 +7983,7 @@ async function saveSelectedAgentFile() {
     content: agentFileContentEl.value,
     mime_type: 'text/markdown',
     metadata: {
-      source: 'chamber-ui',
+      source: `${STORAGE_NAMESPACE}-ui`,
       updatedBy: 'user',
     },
   };

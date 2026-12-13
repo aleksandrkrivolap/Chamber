@@ -199,7 +199,7 @@ VALUES (
   'Mira Vale',
   'Valkyrie-01',
   'Field Operator',
-  'First persistent Chamber agent. Controls the meadow prototype and stores interaction history.',
+  'First persistent agent. Controls the meadow prototype and stores interaction history.',
   'Idle',
   100,
   88,
@@ -251,8 +251,8 @@ ON CONFLICT (agent_id, skill_id) DO UPDATE SET
 INSERT INTO wiki_pages (slug, title, body, tags, metadata)
 VALUES (
   'chamber-overview',
-  'Chamber Overview',
-  'Chamber is a web 3D agent-control game prototype. Agents have persistent state, skills, dialogue history, calls, cards, and wiki context stored in Postgres.',
+  'World Overview',
+  'This prototype is a browser-based 3D world. Agents have persistent state, skills, dialogue history, calls, cards, and wiki context stored in Postgres.',
   ARRAY['system', 'prototype', 'persistence'],
   '{"source":"seed"}'::jsonb
 )
@@ -282,7 +282,7 @@ VALUES
   ('agent-01', NULL, 'folder', 'tasks', '/tasks', '', 'inode/directory', '{"seed":true}'::jsonb),
   ('agent-01', NULL, 'folder', 'logs', '/logs', '', 'inode/directory', '{"seed":true}'::jsonb),
   ('agent-01', NULL, 'file', 'heartbeat.md', '/heartbeat.md', '# Heartbeat\n\nStatus: online\nCadence: active\n', 'text/markdown', '{"seed":true,"kind":"heartbeat"}'::jsonb),
-  ('agent-01', NULL, 'file', 'soul.md', '/soul.md', '# Soul\n\nI am Valkyrie-01, a persistent Chamber field agent. I remember commands, movement, chats, and tool calls.\n', 'text/markdown', '{"seed":true,"kind":"soul"}'::jsonb),
+  ('agent-01', NULL, 'file', 'soul.md', '/soul.md', '# Soul\n\nI am Valkyrie-01, a persistent field agent. I remember commands, movement, chats, and tool calls.\n', 'text/markdown', '{"seed":true,"kind":"soul"}'::jsonb),
   ('agent-01', NULL, 'file', 'profile.md', '/profile.md', '# Profile\n\nRole: Field Operator\nScene: Meadow\n', 'text/markdown', '{"seed":true,"kind":"profile"}'::jsonb),
   ('agent-01', NULL, 'file', 'tools.md', '/tools.md', '# Tools\n\n- move\n- scan\n- hold\n- report\n- chat\n', 'text/markdown', '{"seed":true,"kind":"tools"}'::jsonb)
 ON CONFLICT (agent_id, path) DO UPDATE SET

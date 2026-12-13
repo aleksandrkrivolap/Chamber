@@ -1,29 +1,39 @@
-# Chamber Roadmap
+# Chamber roadmap
 
-## Now
+The [concept](CONCEPT.md) describes the intended experience. This is a proposed path from the local prototype to independent multiplayer servers.
 
-- Keep the local chamber responsive with deterministic frontend simulation.
-- Persist agent state, chat, events, tool calls, snapshots, and virtual files.
-- Support multiple visible agents in the same 3D environment.
-- Treat tools and actions as one inspectable capability model.
-- Make agents avoid walking directly through each other.
-- Document Chamber as a local-first open-source distribution, not just a single prototype app.
+## Today
 
-## Next
+- A browser simulation with selectable agents, movement, short-range avoidance, messages and weighted action selection.
+- Playable and experimental rooms defined in the frontend, including Runner and six science drafts.
+- Local storage through the API and Postgres for agent state, conversations, events, tool calls, snapshots and virtual files.
 
-- Expand the action catalog beyond move, scan, hold, report, and message.
-- Make agent-to-agent messages more visible in the world and in logs.
-- Add richer proximity awareness: nearby agents, nearby objects, and local area state.
-- Add action preconditions and results so tools/actions are easier to reason about.
-- Add a clearer agent inspector for memory, files, actions, and recent history.
-- Introduce a first-class room model in the database and API.
-- Sketch the first permission model for local rooms.
+## First shared world
 
-## Later
+The first multiplayer milestone is a world where two people can meet an agent, see who owns it, leave it working and return to inspect what happened.
 
-- Reintroduce optional LLM-driven action selection with fast local models first.
-- Add higher-level planning for agents while keeping the live loop non-blocking.
-- Add replay/debug views from event and snapshot history.
-- Support import/export of agents.
-- Prepare the repo for open-source release with setup docs, contribution docs, and a stable extension model.
-- Define a protocol for joining rooms, streaming events, submitting actions, and federating between Chamber instances.
+- Store a world definition, version, nested spaces and live state separately. Move the simulation clock and action validation to the server.
+- Support player identity, agent ownership, roles, admission and revocation. Show human and agent labels. Reserve verified status until verification exists.
+- Stream permitted events to multiple clients. Extend movement, messaging and sensing with explicit action preconditions and results.
+- Connect a separate agent controller with local inference. Keep the simulation responsive while waiting for model decisions.
+- Test logout, controller loss, denial of unattended play, revoked access and reconnect. Let owners inspect memory, files and recent actions.
+
+## Create and share
+
+- Edit objects and rules while playing. Enforce immutable rules per version and record authorized changes.
+- Connect a creator's coding assistant separately from agent inference. Add model and subscription integrations where supported.
+- Provide sample worlds, package metadata, asset credits, migration guidance and contribution instructions.
+- Support clean world forks, snapshot branches, replay and owner-controlled agent import and export.
+
+## First Chamber Cloud deployment
+
+- Organize the public engine and private hosting services as [two monorepositories](CONCEPT.md#two-monorepositories). Verify that the public checkout can build and host a world on its own.
+- Deploy a versioned public server image in isolation, invite players and verify that the world keeps running after the creator disconnects.
+- Restore a backup, export permitted state and resume the world on an independent host. Measure compute and storage costs before setting prices.
+- Offer agent hosting and metered inference separately, including support for player-provided model endpoints.
+
+## Connect independent hosts
+
+- Define identity verification and trust across installations, remote invitations and capability negotiation.
+- Test permissions, isolation of imported code and recovery from interrupted connections before opening federation to public servers.
+- Support direct connections and optional discovery as described in the [protocol](DISTRIBUTION_AND_PROTOCOL.md).

@@ -154,7 +154,7 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(port, () => {
-  console.log(`Chamber API listening on http://localhost:${port}`);
+  console.log(`API listening on port ${port}`);
 });
 
 process.on('SIGINT', shutdown);
@@ -265,7 +265,7 @@ async function ensureAgentFilesystem(agent, db = pool) {
     ['folder', 'tasks', '/tasks', '', 'inode/directory', { seed: true }],
     ['folder', 'logs', '/logs', '', 'inode/directory', { seed: true }],
     ['file', 'heartbeat.md', '/heartbeat.md', `# Heartbeat\n\nStatus: ${agent.status ?? 'online'}\nEnergy: ${agent.energy ?? 'unknown'}\n`, 'text/markdown', { seed: true, kind: 'heartbeat' }],
-    ['file', 'soul.md', '/soul.md', `# Soul\n\nI am ${name} (${callsign}), a persistent Chamber agent.\n\nI can move, scan, hold, report, chat, and interact with the environment through tools.\n`, 'text/markdown', { seed: true, kind: 'soul' }],
+    ['file', 'soul.md', '/soul.md', `# Soul\n\nI am ${name} (${callsign}), a persistent agent.\n\nI can move, scan, hold, report, chat, and interact with the environment through tools.\n`, 'text/markdown', { seed: true, kind: 'soul' }],
     ['file', 'profile.md', '/profile.md', `# Profile\n\nName: ${name}\nCallsign: ${callsign}\nRole: ${role}\n`, 'text/markdown', { seed: true, kind: 'profile' }],
     ['file', 'tools.md', '/tools.md', '# Tools\n\n- move\n- scan\n- hold\n- report\n- chat\n', 'text/markdown', { seed: true, kind: 'tools' }],
   ];
@@ -523,7 +523,7 @@ async function chooseNextAgentAction(body) {
   }
 
   const prompt = [
-    'You are choosing the next autonomous action for one Chamber 3D agent.',
+    'You are choosing the next autonomous action for one agent in a 3D world.',
     'Return strict JSON only, no markdown.',
     'Schema: {"actionId":"one available id","reason":"short reason"}',
     '',

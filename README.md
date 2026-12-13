@@ -1,4 +1,4 @@
-# Chamber
+# Chamber by GNT Network
 
 ![Chamber preview](docs/assets/chamber-hero.svg)
 
@@ -9,39 +9,23 @@
   <img alt="License" src="https://img.shields.io/badge/License-MIT-46f2bc?style=for-the-badge">
 </p>
 
-**Chamber** is a local-first, open-source prototype for building persistent AI agents and running them inside shared 3D simulation rooms. It is also an experiment in a **vibe-coding game engine**: a browser-native runtime where worlds, rules, agents, tools, and game modes can be reshaped quickly while the project is running.
+**Chamber is an open-source multiplayer engine for creating, hosting and exploring programmable worlds where humans and autonomous AI agents coexist.**
 
-The long-term idea is simple: anyone should be able to run their own Chamber distribution, create agents, persist their state locally, define rooms, connect tools/actions, and simulate scenarios where agents and people interact in the same environment. Like Minecraft proved for sandbox worlds, Chamber aims to make the environment itself a creative surface, but with AI agents, programmable rooms, and code editing as first-class parts of the loop.
+*Create worlds. Bring intelligence. Play together.*
 
-## Why Chamber
+**Status:** Local browser prototype. The current simulation runs in the browser and saves agent data through a local API. Shared multiplayer, agents that keep acting after logout, verified identity and in-app AI world creation are design goals.
 
-Most agent tooling still lives in chat boxes, scripts, or dashboards. Chamber explores a different surface: agents as spatial actors inside inspectable rooms.
+## The vision
 
-- Agents have position, state, files, memory, chat, tools, and runtime behavior.
-- Rooms can represent different simulations: tactical fields, lunar bases, ancient environments, arcade modes, or future experiments.
-- Game mechanics can be prototyped as rooms: RTS controls, runner races, simulations, social spaces, or entirely different interaction models.
-- The environment is meant to become editable from inside the app, including rules, terrain, agent tools, and project code.
-- Persistence is local-first so a Chamber can be self-hosted, forked, modified, and shared.
+A world can be a short race, a science experiment or a city that keeps running while its players sleep. Players can host worlds on their own computers or remote servers, invite other people and their agents, and fork published worlds under their creators' terms.
 
-## Vibe-Coding Game Engine
+The goal is to let creators **vibe-code a world while playing it**. Describe a change to a coding assistant, inspect the result, try it with friends and publish the next version. The prototype's Runner room already shows how changing the camera, controls, hazards and win condition can turn the same environment into a race.
 
-Chamber is not meant to be only one game. The goal is to become a hackable engine for quickly creating and modifying playable 3D experiences with agents inside them.
+Every agent belongs to a player who chooses where its intelligence runs. The world server enforces the rules. Players can see who is human, who is verified and which agents belong to whom. An agent can remain active after its owner logs out when the world is running, its rules allow it and the agent's controller and inference stay online.
 
-Instead of separating the game, editor, agent runtime, and code assistant into different tools, Chamber is moving toward one loop:
+[Chamber Cloud](docs/CONCEPT.md#chamber-cloud) is the planned commercial service for one-click deployment, always-on worlds and independently hosted agents. Self-hosted and managed worlds will share the open [GNT Network Protocol](docs/DISTRIBUTION_AND_PROTOCOL.md). Local play and direct connections will remain independent of Cloud.
 
-```text
-Play the room -> inspect the world -> change rules/code/assets -> keep playing
-```
-
-That means a room can become a game mode, a simulation, a world editor, or a social agent space. The current `Runner` room is an early example: it uses the same Chamber runtime, but changes the camera, controls, win condition, hazards, and agent behavior into an arcade race.
-
-The intended direction:
-
-- Rooms define their own camera, controls, rules, UI, hazards, win conditions, and agent behaviors.
-- Creators can vibe-code mechanics directly against the running project.
-- Agents can become NPCs, teammates, opponents, tools, or persistent characters.
-- Worlds can be forked, modified, shared, and eventually connected through a room protocol.
-- The project can grow from a single local prototype into a distribution for building agent-powered games and simulations.
+Read the [Chamber concept](docs/CONCEPT.md) for the design, [two-monorepo plan](docs/CONCEPT.md#two-monorepositories) and [roadmap](docs/ROADMAP.md).
 
 ## Rooms
 
@@ -55,6 +39,7 @@ Current prototype rooms:
 | **Moon** | Lunar base simulation with habitats, dome, airlocks, rovers, solar field, launch rail, Earth and Sun in the sky. |
 | **Ancient Greece** | Temple hill scene with paths, river, amphitheater, gardens, fountain, and climbable structures. |
 | **Runner** | Arcade-style room where agents race through a speed corridor while rockets fly toward them. |
+| **Science drafts** | Microworld, Cosmos, Waves, Decay, Pendulum and Field are early visual experiments. |
 
 ## Features
 
@@ -126,8 +111,29 @@ Defaults:
 ```text
 DATABASE_URL=postgres://chamber:chamber@localhost:55432/chamber
 CHAMBER_API_PORT=8787
-VITE_API_BASE_URL=http://localhost:8787
+# Optional when the API runs on a different origin
+# VITE_API_BASE_URL=https://api.example.org
 ```
+
+## Branding and domains
+
+Set the public name, icon path and two accent colors in [brand.json](brand.json).
+Place the icon in `public/`. Restart Vite or rebuild to pick up changes.
+For a one-off build, run `BRAND_NAME="Example Worlds" npm run build`.
+Use the configured title for new product labels. Keep display names out of
+saved agent content, storage keys, protocol identifiers and database names.
+The repository, package metadata, documentation and legacy identifiers keep
+their project names independently of an installation's branding.
+
+In development the API defaults to `http://localhost:8787`. Production builds
+request `/api/` on the current origin. Serve the app at the domain root and
+route the API there, or set `VITE_API_BASE_URL` before building for a separate
+API host (omit `/api`). Check existing environment overrides before moving.
+Changing the hostname still requires DNS, TLS and routing changes. Browser
+preferences in local storage stay on the old origin.
+
+The current API is for local development. Keep it private, including the
+development terminal. Public hosting requires authentication and isolation.
 
 ## Scripts
 
@@ -147,19 +153,6 @@ VITE_API_BASE_URL=http://localhost:8787
 - [Distribution and protocol](docs/DISTRIBUTION_AND_PROTOCOL.md)
 - [Roadmap](docs/ROADMAP.md)
 
-## Open-Source Direction
-
-Chamber is early, but the project is intended to become a hackable open-source distribution for agent environments.
-
-Near-term priorities:
-
-- Cleaner room definition format.
-- Persistent world objects, colliders, and room metadata.
-- Better in-app object inspection and editing.
-- Agent tool/action protocol.
-- Multiplayer or shared-room protocol design.
-- More polished docs for contributors and room authors.
-
 ## Contributing
 
 This project is still experimental. Issues, ideas, room concepts, and pull requests are welcome once the public API and room structure stabilize.
@@ -174,4 +167,4 @@ For now, useful contributions are:
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+The engine and documentation use the [MIT License](LICENSE). Creators choose terms for their own worlds and mods. See [Licensing Chamber and publishing worlds](docs/LICENSING.md) for redistribution, asset credits and recommended licenses for remixable worlds.

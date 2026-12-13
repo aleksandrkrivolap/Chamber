@@ -79,8 +79,10 @@ Runtime state includes the Three.js object, animation mixer, animation actions, 
 
 This split keeps durable identity and history in the database while allowing the browser to run lightweight real-time simulation.
 
-## Room and World Model
+## From rooms to multiplayer worlds
 
-Rooms should become serializable world definitions rather than hard-coded scene branches. A room definition should include terrain settings, named sectors, static props, colliders, agent spawn points, routes, scripted systems, and interactive tools/actions. The current meadow and moon locations are still built in `src/main.ts`, but the intended direction is to persist those room definitions so a downloaded Chamber distribution can load, edit, export, and replay environments consistently.
+Today, switching rooms rebuilds the active location in `src/main.ts`. The browser advances time and chooses actions using weighted random selection. Closing the page stops this loop. Postgres stores agent data, but the prototype has no independently running world server.
 
-Colliders should be part of the room data model, not just derived during rendering. That lets agents, tools, editor UI, and future servers agree on the same navigable world.
+In the [target design](CONCEPT.md), a world definition describes nested spaces, terrain, sectors, props, colliders, spawn points, routes, scripted systems and available actions. Storing colliders with the definition gives the simulation, editor and renderer the same geometry. Each run has its own participants, state, event history and snapshots.
+
+The [proposed protocol](DISTRIBUTION_AND_PROTOCOL.md) separates the authoritative world server, player clients and independently connected agent controllers. This allows an agent to keep acting after the player disconnects when the world permits it and inference is available.
