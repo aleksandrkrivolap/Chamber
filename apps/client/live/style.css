@@ -20,6 +20,24 @@ body {
   pointer-events: none;
   overflow: hidden;
 }
+.custom-game :is(#scene,#labels) { visibility:hidden }
+.game-live {
+  position:fixed;
+  top:var(--game-top,64px);
+  left:0;
+  width:calc(100% - var(--dock,0px));
+  height:calc(100% - var(--game-top,64px));
+  border:0;
+  /* Keep frame callbacks running until the first rendered scene is ready. */
+  opacity:0.001;
+  pointer-events:none;
+  transition:opacity .23s ease;
+}
+.game-live.active { opacity:1; pointer-events:auto }
+header,footer,output { z-index:2 }
+@media(max-width:760px) {
+  .studio-open .game-live { top:0; height:max(26dvh,calc(100dvh - 650px)) }
+}
 #labels span {
   max-width: min(310px, 90vw);
   text-overflow: ellipsis;

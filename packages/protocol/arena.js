@@ -51,12 +51,14 @@ export class Arena {
     const x = Math.sin(angle) * d,
       z = Math.cos(angle) * d;
     this.sim.spawn(id, x, z, 0.55);
+    this.rosterChanged = true;
     this.players.set(id, { id, x, z, socket, account, kind, label, identity: identity || id, at: 0, seq: 0 });
     socket.send(JSON.stringify({ type: 'welcome', id, hz: HZ, rocks }));
     return id;
   }
 
   leave(id) {
+    this.rosterChanged = true;
     if (this.players.delete(id)) this.sim.remove(id);
   }
 
@@ -141,6 +143,9 @@ export class Arena {
     }
     // Serialize once per occupied cell. A client never receives the entire distant scene.
     const frames = new Map();
+    const roster = this.rosterChanged || this.frame % (HZ * 5) === 0
+      ? Array.from(this.players.values(), ({ id, label, kind }) => ({ id, label, kind })) : undefined;
+    this.rosterChanged = false;
     for (const { socket, cell } of this.players.values()) {
       if (socket.readyState !== 1 || socket.bufferedAmount > 65536) continue;
       if (!frames.has(cell)) {
@@ -152,6 +157,7 @@ export class Arena {
           JSON.stringify({
             type: 'frame',
             release: this.release,
+            roster,
             frame: this.frame,
             seconds,
             players,

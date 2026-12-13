@@ -1,0 +1,193 @@
+import { init, parse } from 'es-module-lexer';
+import { validProject } from '../../../packages/protocol/project.js';
+import { rocks } from '../../../packages/protocol/arena.js';
+import bootstrap from './sandbox-boot.js?raw';
+
+let library;
+async function modules(files) {
+  if (!validProject(files)) throw Error('Invalid project');
+  await init;
+  const result = {};
+  for (const [name,source] of Object.entries(files)) {
+    let code = source;
+    for (const {s,e,n,d} of parse(source)[0].reverse()) {
+      if (d !== -1 || !n || !(n === 'three' || (n.startsWith('./') && Object.hasOwn(files,n.slice(2)))))
+        throw Error('Unsupported import in '+name);
+      if (n !== 'three') code = code.slice(0,s)+'game/'+n.slice(2)+code.slice(e);
+    }
+    result['game/'+name]=code;
+  }
+  library ??= fetch('/environment-three.js').then(r=>{
+    if (!r.ok) throw Error('Three.js unavailable');
+    return r.text();
+  }).catch(e=>{library=null;throw e;});
+  result.three=await library;
+  return result;
+}
+
+export function sandbox(parent,{preview=false,move,ready,failed}) {
+  const frame=document.createElement('iframe');
+  frame.sandbox='allow-scripts';
+  frame.referrerPolicy='no-referrer';
+  frame.title=preview?'Private game preview':'World environment';
+  frame.className=preview?'game-preview':'game-live';
+  frame.allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-write 'none'";
+  const nonce=crypto.randomUUID().replaceAll('-','');
+  const {port1,port2}=new MessageChannel();
+  let loaded=false, active=false, dead=false, welcome, latest, lastMove=0;
+  const timer=setTimeout(fail,120000);
+  function dispose() {
+    dead=true;
+    clearTimeout(timer);
+    port1.close();
+    frame.remove();
+  }
+  function fail() {
+    if (dead) return;
+    dispose();
+    failed();
+  }
+  function push(msg,id) {
+    if (msg.type==='welcome') {welcome={msg,id}; latest=null;}
+    else latest={msg,id};
+    if (loaded && !dead) port1.postMessage({msg,id});
+  }
+  port1.onmessage=({data})=>{
+    if (dead) return;
+    if (data?.type==='failed') return fail();
+    if (data?.type==='loaded' && !loaded) {
+      loaded=true;
+      if (welcome) port1.postMessage(welcome);
+      if (latest) port1.postMessage(latest);
+    }
+    if (data?.type==='ready' && loaded && !active) {
+      active=true;
+      clearTimeout(timer);
+      ready();
+    }
+    if (active && data?.type==='move' && performance.now()-lastMove>=32 &&
+        [data.x,data.z].every(v=>Number.isFinite(v) && Math.abs(v)<=47)) {
+      lastMove=performance.now();
+      move(data.x,data.z);
+    }
+  };
+  async function start(files) {
+    const sources=await modules(files);
+    if (dead) return;
+    let sent=false;
+    frame.onload=()=>{
+      if (sent) return fail();
+      sent=true;
+      frame.contentWindow.postMessage(sources,'*',[port2]);
+    };
+    frame.srcdoc=`<!doctype html><meta charset="utf-8">
+      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}' blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+      <style>
+      body{margin:0;overflow:hidden;background:#112324;color:white;font:14px system-ui;--mint:#55f4d1;--gold:#ffbf50}
+      #scene,#labels{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+      #labels{pointer-events:none;overflow:hidden}
+      #labels span{position:absolute;font:bold 11px system-ui;padding:3px 6px;border-radius:4px;background:#102021df;white-space:nowrap}
+      </style><body><canvas id="scene"></canvas><div id="labels"></div>
+      <script nonce="${nonce}">${bootstrap}<\/script>`;
+    parent.append(frame);
+  }
+  function input(msg) {
+    if (active && !dead) port1.postMessage({msg});
+  }
+  return {frame,push,start,dispose,fail,input};
+}
+
+export function previewProject(parent,manifest,ready,failed) {
+  const {project,...settings}=manifest;
+  let x=0,z=1,tx=x,tz=z;
+  const game=sandbox(parent,{preview:true,ready,failed:()=>{clearInterval(timer);failed();},move:(a,b)=>{tx=a;tz=b;}});
+  const start=performance.now(), respawn=new Map();
+  let harvested=0, frame=0;
+  game.push({type:'welcome',id:1,hz:30,rocks},1);
+  function tick(){
+    const seconds=(performance.now()-start)/1000;
+    const step=Math.min(1,.85*settings.speed/100/(Math.hypot(tx-x,tz-z)||1));
+    x+=(tx-x)*step; z+=(tz-z)*step;
+    const gems=[];
+    for(let i=0;i<24;i++) {
+      if(respawn.get(i)>seconds) continue;
+      const r=4+(i%4)*2, gx=Math.sin(i*2.4)*r,gz=Math.cos(i*2.4)*r;
+      if ((x-gx)**2+(z-gz)**2<1.4) {respawn.set(i,seconds+30);harvested++;}
+      else gems.push([i,gx,gz]);
+    }
+    game.push({type:'frame',frame:frame+=3,seconds,gems,harvested,players:[[1,x,z,true,'human','Owner'],[2,3,-2,true,'human','Guest']],
+      count:2,courier:[Math.cos(seconds/6)*9,Math.sin(seconds/6)*9],deliveries:0,release:{version:1,manifest:settings}},1);
+  }
+  tick();
+  const timer=setInterval(tick,100);
+  game.start(project).catch(game.fail);
+  return ()=>{clearInterval(timer);game.dispose();};
+}
+
+export function environmentPlayer(world,move,renderBase,notify) {
+  let welcome, current, pending, version=-1, requested=-1, retryAfter=0;
+  const header=document.querySelector('header');
+  new ResizeObserver(()=>{
+    document.body.style.setProperty('--game-top',header.offsetHeight+'px');
+  }).observe(header);
+  // Never forward chat, editor keystrokes, shortcuts or arbitrary text to a world.
+  for (const event of ['keydown','keyup']) window.addEventListener(event,e=>{
+    if (!current || e.target!==document.body || e.altKey || e.ctrlKey || e.metaKey ||
+        !/^(Key[WASD]|Arrow(Left|Right|Up|Down)|Space)$/.test(e.code)) return;
+    current.input({type:'key',event,code:e.code,key:e.key});
+  });
+  const blur=()=>current?.input({type:'blur'});
+  window.addEventListener('blur',blur);
+  document.addEventListener('focusin',blur);
+  function activate(target) {
+    const candidate=sandbox(document.body,{
+      move, ready:()=>{
+        current?.dispose();
+        current=candidate;
+        pending=null;
+        version=target;
+        document.body.classList.add('custom-game');
+        candidate.frame.classList.add('active');
+        document.body.dataset.version=String(version);
+      },
+      failed:()=>{
+        if (candidate===pending) pending=null;
+        if (candidate===current) {
+          document.body.classList.remove('custom-game');
+          current=null;version=-1;
+          renderBase(welcome,welcome.id);
+        }
+        retryAfter=Date.now()+15000;
+        notify('World code unavailable. Keeping the previous view.');
+      },
+    });
+    pending=candidate;
+    candidate.push(welcome,welcome.id);
+    fetch('/v1/environment',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({world,version:target})}).then(r=>r.json())
+      .then(({files})=>candidate.start(files)).catch(candidate.fail);
+  }
+  return (msg,id)=>{
+    if(msg.type==='welcome') {
+      welcome=msg;
+      current?.push(msg,id);
+      pending?.push(msg,id);
+      return renderBase(msg,id);
+    }
+    const r=msg.release;
+    if(requested!==(r?.version??-1)) {
+      pending?.dispose();pending=null;
+      requested=r?.version??-1;
+      retryAfter=0;
+    }
+    if (!r?.environment) {
+      current?.dispose();current=null;version=-1;
+      if (document.body.classList.contains('custom-game')) document.body.classList.remove('custom-game');
+      return renderBase(msg,id);
+    }
+    if (r.version!==version && !pending && Date.now()>=retryAfter) activate(r.version);
+    pending?.push(msg,id);
+    if (current) current.push(msg,id);
+    else renderBase({...msg,release:undefined},id);
+  };
+}

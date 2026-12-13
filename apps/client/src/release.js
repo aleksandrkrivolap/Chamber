@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-export function liveScenery(scene) {
+export function liveScenery(scene, preview = false) {
   let version = -1, started, from, target, prior;
   let current = new T.Group();
   const sky = {dawn:0xffa376,midnight:0x111632,twilight:0x934166,ice:0x8ce5ff};
@@ -24,7 +24,7 @@ export function liveScenery(scene) {
     current = new T.Group();
     scene.add(current);
     for (let i=0; i<m.count; i++) {
-      const angle = i*2.4, r = 12 + i%5*4, height = 3 + i%4;
+      const angle = i*2.4 + Math.PI, r = 7 + i%5*4, height = 3 + i%4;
       const add = (geo,x,y) => {
         const part = new T.Mesh(geo,new T.MeshStandardMaterial({color:m.color,flatShading:true}));
         part.position.set(Math.sin(angle)*r+x,y,Math.cos(angle)*r);
@@ -37,7 +37,7 @@ export function liveScenery(scene) {
       else if (m.landmark === 'tower') add(new T.BoxGeometry(1.5,height,1.5),0,height/2);
       else {add(new T.OctahedronGeometry(1),0,height/2);current.children.at(-1).scale.y=height/2;}
     }
-    document.body.dataset.version = String(version);
+    if (!preview) document.body.dataset.version = String(version);
   }
   function tick() {
     if (!prior) return;

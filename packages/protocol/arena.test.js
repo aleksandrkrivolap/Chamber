@@ -4,17 +4,29 @@ import test from 'node:test';
 import { Arena, CAP } from './arena.js';
 
 const wasm = new WebAssembly.Module(readFileSync(new URL('./arena.wasm', import.meta.url)));
-test('presence counts sessions and distinct participants without exposing their identities', () => {
+test('each tab controls a separate character while presence counts one human per account', () => {
   const arena = new Arena(wasm);
   assert.deepEqual(arena.presence(), { players: 0, humans: 0, agents: 0 });
-  arena.join(peer(), true, { identity: 'private-id' });
-  const tab = arena.join(peer(), true, { identity: 'private-id' });
+  const a = peer(), b = peer();
+  const id = arena.join(a, true, { identity: 'private-id' });
+  const tab = arena.join(b, true, { identity: 'private-id' });
+  assert.notEqual(tab, id);
   const agent = arena.join(peer(), true, { identity: 'private-agent', kind: 'agent' });
   assert.deepEqual(arena.preview().presence, { players: 3, humans: 1, agents: 1 });
+  arena.input(id,'{"type":"move","x":12,"z":0,"seq":1}',100);
+  arena.input(tab,'{"type":"move","x":3,"z":0,"seq":1}',100);
+  assert.equal(arena.players.get(id).x,12);
+  assert.equal(arena.players.get(tab).x,3);
+  for (let i=0;i<3;i++) arena.step();
+  assert.deepEqual(a.last.roster,b.last.roster);
+  assert.equal(a.last.roster.length,3);
+  assert.ok(!JSON.stringify(a.last).includes('private'));
   assert.ok(!JSON.stringify(arena.preview()).includes('private'));
   arena.leave(tab);
   arena.leave(agent);
   assert.deepEqual(arena.presence(), { players: 1, humans: 1, agents: 0 });
+  arena.leave(id);
+  assert.equal(arena.players.size,0);
 });
 test('spectators only see public scene data and never join or tick the world', () => {
   const arena = new Arena(wasm, null, 0);

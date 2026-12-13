@@ -8,7 +8,11 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
   scene.background = new T.Color(0x9de3ec);
   const scenery = liveScenery(scene);
   scene.fog = new T.Fog(0xade9e4, 36, 75);
-  scene.add(new T.HemisphereLight(0xfffadc, 0x92bacb, 2));
+  const ambient = new T.HemisphereLight(0xfffadc, 0x92bacb, 2);
+  scene.add(ambient);
+  const originalLight = ambient.color.clone();
+  let sky = 'original';
+  const daylight = { original: 1, dawn: .88, twilight: .66, midnight: .34, ice: .96 };
   const sun = new T.DirectionalLight(0xfff4ce, 2.1);
   sun.position.set(-10, 16, 7);
   scene.add(sun);
@@ -27,8 +31,8 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
     return mesh;
   }
   function resize() {
-    const width = watching ? canvas.clientWidth : innerWidth;
-    const height = watching ? canvas.clientHeight : innerHeight;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
     if (!width || !height) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio, watching ? 1.25 : 1.75));
     renderer.setSize(width, height, false);
@@ -36,9 +40,9 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
     if (!watching) camera.fov = Math.min(68,43 / Math.min(1,camera.aspect + 0.18));
     camera.updateProjectionMatrix();
   }
-  resize();
-  if (watching) new ResizeObserver(resize).observe(canvas);
-  else window.addEventListener('resize', resize);
+  // Resizing clears WebGL's drawing buffer. Do it just before painting.
+  let needsResize = true;
+  new ResizeObserver(() => { needsResize = true; }).observe(canvas);
   shape(scene, box, 0x399999, 0, -1.1, 0, 160, 1);
   shape(scene, box, 0x78b967, 0, -1, 0, 96, 2);
   const seed = (i) => Math.abs(Math.sin(i * 234.21) * 4321) % 1;
@@ -144,7 +148,7 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
     ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
   if (!watching) canvas.onpointerdown = (e) => {
     ray.setFromCamera(
-      new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
+      new T.Vector2((e.offsetX / canvas.clientWidth) * 2 - 1, 1 - (e.offsetY / canvas.clientHeight) * 2),
       camera,
     );
     const hit = ray.ray.intersectPlane(ground, new T.Vector3());
@@ -159,9 +163,22 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
   const focus = new T.Vector3(),
     projected = new T.Vector3();
   function draw(t) {
+    if (!watching && document.body.classList.contains('custom-game')) {
+      keys.clear();
+      return;
+    }
+    if (needsResize) {
+      resize();
+      needsResize = false;
+    }
     scenery.tick();
-    const blend = 1 - Math.exp((last - t) / (watching ? 260 : 65));
+    const blend = 1 - Math.exp(-Math.max(0, t - last) / (watching ? 260 : 65));
     last = t;
+    // The overhead camera rarely sees the sky. Carry its light onto the terrain.
+    const light = daylight[sky] ?? 1;
+    ambient.intensity = T.MathUtils.lerp(ambient.intensity, 1 + light, blend * .24);
+    sun.intensity = T.MathUtils.lerp(sun.intensity, 2.1 * light, blend * .24);
+    ambient.color.lerp(sky === 'original' ? originalLight : scene.background, blend * .24);
     for (const { group, target } of actors.values()) group.position.lerp(target, blend);
     const p = actors.get(me);
     if (p) {
@@ -189,9 +206,9 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
       const inset = label.offsetWidth / 2 + 4;
       label.style.transform =
         'translate(-50%,-50%) translate(' +
-        Math.max(inset,Math.min(innerWidth-inset,((projected.x + 1) * innerWidth) / 2)) +
+        Math.max(inset,Math.min(canvas.clientWidth-inset,((projected.x + 1) * canvas.clientWidth) / 2)) +
         'px,' +
-        ((1 - projected.y) * innerHeight) / 2 +
+        ((1 - projected.y) * canvas.clientHeight) / 2 +
         'px)';
     }
     for (const gem of gems.values()) {
@@ -203,6 +220,7 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
   if (!watching) renderer.setAnimationLoop(draw);
   function update(msg, id) {
     scenery.apply(msg.release);
+    if (msg.release) sky = msg.release.manifest.sky;
     me = id;
     if (msg.type === 'welcome') {
       if (!initialized) forest(msg.rocks);

@@ -568,7 +568,7 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
 });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setSize(window.innerWidth, window.innerHeight, !hosted);
 renderer.shadowMap.enabled = !hosted || (!getSimulationRoomConfig(hostedScene!) && window.innerWidth >= 768);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -748,6 +748,7 @@ renderRoster();
 if (!hosted) hydratePersistentState();
 
 window.addEventListener('resize', handleResize);
+if (hosted) new ResizeObserver(handleResize).observe(gameCanvas);
 window.addEventListener('keydown', handleKeyDown);
 window.addEventListener('keyup', handleKeyUp);
 window.addEventListener('blur', resetPointerTracking);
@@ -1429,14 +1430,14 @@ function updateAgentLabels() {
       if (!(label instanceof THREE.Sprite)) return;
       label.getWorldPosition(tempLabelPosition);
       tempLabelPosition.applyMatrix4(camera.matrixWorldInverse);
-      const scale = -2 * tempLabelPosition.z / camera.projectionMatrix.elements[5] / innerHeight;
+      const scale = -2 * tempLabelPosition.z / camera.projectionMatrix.elements[5] / gameCanvas.clientHeight;
       tempLabelPosition.applyMatrix4(camera.projectionMatrix);
-      const x = (tempLabelPosition.x+1)*innerWidth/2;
-      const top = (1-tempLabelPosition.y)*innerHeight/2;
-      label.visible = scale>0 && x>=0 && x<=innerWidth && top>0 && top<innerHeight;
+      const x = (tempLabelPosition.x+1)*gameCanvas.clientWidth/2;
+      const top = (1-tempLabelPosition.y)*gameCanvas.clientHeight/2;
+      label.visible = scale>0 && x>=0 && x<=gameCanvas.clientWidth && top>0 && top<gameCanvas.clientHeight;
       if (!label.visible) return;
       label.scale.set(scale*height*4,scale*height,1);
-      const offset = Math.max(height*2+3-x,Math.min(0,innerWidth-height*2-3-x));
+      const offset = Math.max(height*2+3-x,Math.min(0,gameCanvas.clientWidth-height*2-3-x));
       let y = top-height/2;
       while (occupied.some(b=>Math.abs(b.x-x-offset)<136 && Math.abs(b.y-y)<31)) y-=32;
       label.visible = y>70;
@@ -1631,7 +1632,14 @@ function positionPeer(event: StudioFrame['players'][number]) {
   peer.position.set(event.x, getWalkableHeightAt(event.x, event.z), event.z);
 }
 
+let rosterKey = '';
 function receiveFrame(frame: StudioFrame, self: string) {
+  const key = self + frame.players.map(p => p.id + ':' + p.label).join(',');
+  if (key !== rosterKey) {
+    rosterKey = key;
+    const players = frame.players.map(({id,label,kind}) => ({id,label,kind}));
+    window.dispatchEvent(new CustomEvent('room-roster', {detail:{players,self}}));
+  }
   scenery.apply(frame.release);
   if (frame.release && (activeLocation === 'meadow' || activeLocation === 'greece'))
     skyGroup.visible = frame.release.manifest.sky === 'original';
@@ -6624,8 +6632,8 @@ function updateCameraControls(delta: number) {
     const edgeX =
       lastPointer.x <= edgeMargin
         ? -1 + lastPointer.x / edgeMargin
-        : lastPointer.x >= window.innerWidth - edgeMargin
-          ? 1 - (window.innerWidth - lastPointer.x) / edgeMargin
+        : lastPointer.x >= gameCanvas.clientWidth - edgeMargin
+          ? 1 - (gameCanvas.clientWidth - lastPointer.x) / edgeMargin
           : 0;
     const edgeZ =
       lastPointer.y <= edgeMargin
@@ -7143,9 +7151,11 @@ function handleKeyUp(event: KeyboardEvent) {
 }
 
 function handleResize() {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  const width = hosted ? gameCanvas.clientWidth : window.innerWidth;
+  const height = hosted ? gameCanvas.clientHeight : window.innerHeight;
+  camera.aspect = width / height;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(width, height, !hosted);
 }
 
 function handleWheel(event: WheelEvent) {
@@ -7200,8 +7210,8 @@ function getTouchDistance() {
 }
 
 function getGroundPoint(event: PointerEvent) {
-  pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
-  pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+  pointer.x = (event.clientX / gameCanvas.clientWidth) * 2 - 1;
+  pointer.y = -(event.clientY / gameCanvas.clientHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
 
   const hit = raycaster.ray.intersectPlane(groundPlane, pointerWorld);
@@ -7213,8 +7223,8 @@ function getGroundPoint(event: PointerEvent) {
 }
 
 function getHitAgent(event: PointerEvent) {
-  pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
-  pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+  pointer.x = (event.clientX / gameCanvas.clientWidth) * 2 - 1;
+  pointer.y = -(event.clientY / gameCanvas.clientHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
 
   const hits = Array.from(agentRuntimes.entries())
@@ -7237,8 +7247,8 @@ function isDevTerminalInspectMode() {
 }
 
 function inspectWorldObjectAt(event: PointerEvent) {
-  pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
-  pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+  pointer.x = (event.clientX / gameCanvas.clientWidth) * 2 - 1;
+  pointer.y = -(event.clientY / gameCanvas.clientHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
 
   const intersections = raycaster

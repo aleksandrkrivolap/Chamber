@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@gnt/protocol": "workspace:*",
+    "es-module-lexer": "1.7.0",
     "lucide": "^1.91.0",
     "three": "0.164.1"
   },

@@ -13,6 +13,7 @@ import {
   Clock,
 } from 'lucide';
 import { render } from './scene.js';
+import { environmentPlayer } from './environment.js';
 createIcons({ icons: { Globe, Bot, Package, Box, Plus, Copy, UserPlus, LogOut, Users, Gem, Clock } });
 const $ = (id) => document.getElementById(id);
 const world = new URLSearchParams(location.search).get('world') || 'lobby';
@@ -122,7 +123,7 @@ async function start() {
         (v) => navigator.clipboard.writeText(v),
         true,
       );
-    if (!current?.owner) return toast('Only the owner can invite');
+    if (!current?.owner && !current?.admin) return toast('Management access required');
     const { ticket } = await api('invite', { world });
     modal(
       'Single use link · 24 hours',
@@ -142,7 +143,7 @@ async function start() {
     seq = 0,
     id,
     delay = 750;
-  if (current.owner) {
+  if (current.owner || current.admin) {
     $('publish').hidden = false;
     $('publish').title = current.listed ? 'Remove from directory' : 'Publish name in directory';
     $('publish').style.color = current.listed ? 'var(--mint)' : 'white';
@@ -163,9 +164,12 @@ async function start() {
       if (ws.readyState === 1) ws.send($('agent').dataset.action);
     };
   }
-  const update = render((x, z) => {
+  const move = (x, z) => {
     if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'move', seq: ++seq, x, z }));
-  });
+  };
+  const update = environmentPlayer(world,move,render((x,z)=>{
+    if (!document.body.classList.contains('custom-game')) move(x,z);
+  }),toast);
   function connect() {
     ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/v1/live/' + world);
     ws.onclose = () => {
@@ -177,6 +181,7 @@ async function start() {
       const msg = JSON.parse(e.data);
       update(msg, (id = msg.id ?? id));
       if (msg.type === 'welcome') return;
+      if (msg.roster) window.dispatchEvent(new CustomEvent('room-roster', { detail: { players: msg.roster, self:id } }));
       delay = 750;
       $('status').textContent = 'Live';
       $('players').textContent = msg.count;
