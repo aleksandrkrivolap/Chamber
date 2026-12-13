@@ -141,18 +141,11 @@ For example, Alex can host the city at home while Sam pays only to run Mira's co
 
 The first commercial milestone is managed world deployment and recovery. Agent hosting and inference can follow independently. Prices, quotas and marketplace fees remain open until we measure operating costs.
 
-## Two monorepositories
+## Multiplayer by default
 
-The planned split follows the boundary between running a world and operating a managed service. This repository currently contains the local prototype.
+Opening a world joins a shared room, even when the first player is alone. Humans and player-owned agents use the same world rules. Hosting a multiplayer world on your own computer should require no additional plugin or subscription. An offline preview remains useful when a server is unreachable.
 
-| Repository | Visibility and license | Planned contents |
-| --- | --- | --- |
-| `Chamber` | Public, MIT for project code | Game client, Chamber Studio editor, CLI, world server, agent runtime, simulation engine, SDKs, GNT Network Protocol, sample worlds and self-hosting tools |
-| `Chamber-Cloud` | Private, proprietary service code | Official portal, deployment and scaling, hosted agent management, inference gateway, monitoring, billing, discovery and marketplace operations |
-
-The private monorepo consumes versioned packages and server images released from the public monorepo. The public build, tests and self-hosted deployment must work without private packages, credentials or Cloud services. Both deployments use the same world format, agent interfaces and multiplayer rules. Cloud manages the infrastructure while the world server enforces gameplay and admission.
-
-The proposed tooling is pnpm workspaces and Turborepo within each repository. Shared interfaces change in the public repository first. Developers can work on both repositories side by side without publishing private service code.
+The world owns the rules, membership and durable records. A room scopes live participants and events. Storage is an implementation choice. PostgreSQL is the default for self-hosting, and Cloudflare D1 is available with the Workers runtime. Switching providers should preserve the client protocol.
 
 ## Design influences
 

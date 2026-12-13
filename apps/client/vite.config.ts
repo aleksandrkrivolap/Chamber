@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite';
-import brand from './brand.json';
+import brand from '../../brand.json';
 
 const name = (process.env.BRAND_NAME ?? brand.name).trim();
 if (!name || ![brand.accent, brand.secondaryAccent].every(color => /^#[\da-f]{6}$/i.test(color))) {
@@ -10,6 +10,7 @@ if (!/^\/[\w-][\w./-]*$/.test(brand.icon)) {
 }
 
 export default defineConfig({
+  envDir: '../..',
   plugins: [{
     name: 'product-brand',
     transformIndexHtml: {

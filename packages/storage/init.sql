@@ -174,6 +174,13 @@ CREATE TABLE IF NOT EXISTS agent_snapshots (
 
 CREATE INDEX IF NOT EXISTS agent_snapshots_agent_created_idx ON agent_snapshots(agent_id, created_at DESC);
 
+-- Existing prototype history belongs to the original meadow room.
+ALTER TABLE agent_events ADD COLUMN IF NOT EXISTS room_id TEXT NOT NULL DEFAULT 'meadow';
+ALTER TABLE conversation_messages ADD COLUMN IF NOT EXISTS room_id TEXT NOT NULL DEFAULT 'meadow';
+ALTER TABLE tool_calls ADD COLUMN IF NOT EXISTS room_id TEXT NOT NULL DEFAULT 'meadow';
+ALTER TABLE agent_cards ADD COLUMN IF NOT EXISTS room_id TEXT NOT NULL DEFAULT 'meadow';
+ALTER TABLE agent_snapshots ADD COLUMN IF NOT EXISTS room_id TEXT NOT NULL DEFAULT 'meadow';
+
 INSERT INTO agent_types (id, title, description, default_model, config)
 VALUES (
   'field-operator',

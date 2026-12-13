@@ -13,7 +13,7 @@
 
 *Create worlds. Bring intelligence. Play together.*
 
-**Status:** Local browser prototype. The current simulation runs in the browser and saves agent data through a local API. Shared multiplayer, agents that keep acting after logout, verified identity and in-app AI world creation are design goals.
+**Multiplayer by default.** Open the same room in two browsers to see each other's selected agent positions and use the Room chat. This is an early prototype for trusted users. Physics and autonomous decisions still run in each browser. Verified identities, access control and an authoritative shared simulation are planned.
 
 ## The vision
 
@@ -23,9 +23,9 @@ The goal is to let creators **vibe-code a world while playing it**. Describe a c
 
 Every agent belongs to a player who chooses where its intelligence runs. The world server enforces the rules. Players can see who is human, who is verified and which agents belong to whom. An agent can remain active after its owner logs out when the world is running, its rules allow it and the agent's controller and inference stay online.
 
-[Chamber Cloud](docs/CONCEPT.md#chamber-cloud) is the planned commercial service for one-click deployment, always-on worlds and independently hosted agents. Self-hosted and managed worlds will share the open [GNT Network Protocol](docs/DISTRIBUTION_AND_PROTOCOL.md). Local play and direct connections will remain independent of Cloud.
+Chamber Cloud is the planned commercial service for one-click deployment, always-on worlds and independently hosted agents. Self-hosted and managed worlds will share the open [GNT Network Protocol](docs/DISTRIBUTION_AND_PROTOCOL.md). Local play and direct connections will remain independent of Cloud.
 
-Read the [Chamber concept](docs/CONCEPT.md) for the design, [two-monorepo plan](docs/CONCEPT.md#two-monorepositories) and [roadmap](docs/ROADMAP.md).
+Read the [Chamber concept](docs/CONCEPT.md) and [roadmap](docs/ROADMAP.md).
 
 ## Rooms
 
@@ -70,33 +70,25 @@ Persistence
   Local-first state for a Chamber instance
 ```
 
-## Quick Start
+## Quick start
+
+Use Node 22.13+ with Corepack, and Docker for the default PostgreSQL server.
 
 ```bash
 git clone https://github.com/aleksandrkrivolap/Chamber.git
 cd Chamber
-npm install
+corepack pnpm install --frozen-lockfile
+corepack pnpm db:up
+corepack pnpm start
 ```
 
-Start the backend database:
+Open the URL Vite prints (usually http://localhost:5173) in two windows. Both automatically join the same world and room. The Node server listens on loopback by default. Use a trusted network only. To connect from other computers, set `CHAMBER_API_HOST` to a LAN interface and `VITE_API_BASE_URL` to its reachable HTTP origin including port 8787. Restart both processes.
 
-```bash
-npm run db:up
-```
+### Cloudflare alternative
 
-Start the local API:
+After installing dependencies, run `corepack pnpm dev:edge` to build the client, apply local D1 migrations and start Workers Static Assets, the API and Durable Objects on http://localhost:8790. Leave `VITE_API_BASE_URL` unset. This path requires no PostgreSQL, cloud account or remote writes.
 
-```bash
-npm run api
-```
-
-Start the browser app:
-
-```bash
-npm run dev
-```
-
-Then open the local Vite URL, usually `http://localhost:5173`.
+The Worker config uses a placeholder D1 ID. Use an isolated database and apply the migrations under `apps/worker/migrations` when configuring your own environment. Keep the prototype off the public internet until you implement authentication and world access checks. See [storage and server boundaries](docs/ARCHITECTURE.md).
 
 ## Configuration
 
@@ -111,6 +103,8 @@ Defaults:
 ```text
 DATABASE_URL=postgres://chamber:chamber@localhost:55432/chamber
 CHAMBER_API_PORT=8787
+CHAMBER_API_HOST=127.0.0.1
+CHAMBER_DEV_TERMINAL=0
 # Optional when the API runs on a different origin
 # VITE_API_BASE_URL=https://api.example.org
 ```
@@ -118,8 +112,8 @@ CHAMBER_API_PORT=8787
 ## Branding and domains
 
 Set the public name, icon path and two accent colors in [brand.json](brand.json).
-Place the icon in `public/`. Restart Vite or rebuild to pick up changes.
-For a one-off build, run `BRAND_NAME="Example Worlds" npm run build`.
+Place the icon in `apps/client/public/`. Restart Vite or rebuild to pick up changes.
+For a one-off build, run `BRAND_NAME="Example Worlds" corepack pnpm build`.
 Use the configured title for new product labels. Keep display names out of
 saved agent content, storage keys, protocol identifiers and database names.
 The repository, package metadata, documentation and legacy identifiers keep
@@ -133,18 +127,21 @@ Changing the hostname still requires DNS, TLS and routing changes. Browser
 preferences in local storage stay on the old origin.
 
 The current API is for local development. Keep it private, including the
-development terminal. Public hosting requires authentication and isolation.
+development terminal (disabled by default, local opt-in via `CHAMBER_DEV_TERMINAL=1`). Public hosting requires authentication and isolation.
 
 ## Scripts
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start the Vite frontend. |
-| `npm run api` | Start the local Chamber API. |
-| `npm run db:up` | Start Postgres through Docker Compose. |
-| `npm run db:down` | Stop the local database stack. |
-| `npm run build` | Type-check and build the frontend. |
-| `npm run preview` | Preview the production build locally. |
+| `corepack pnpm start` | Start the client and Node API together. |
+| `corepack pnpm dev:edge` | Run the Cloudflare variant locally. |
+| `corepack pnpm test` | Run protocol and room tests. |
+| `corepack pnpm dev` | Start the Vite frontend. |
+| `corepack pnpm api` | Start the local Chamber API. |
+| `corepack pnpm db:up` | Start Postgres through Docker Compose. |
+| `corepack pnpm db:down` | Stop the local database stack. |
+| `corepack pnpm build` | Build the client, check Node syntax and dry-run the Worker bundle. |
+| `corepack pnpm preview` | Preview the production build locally. |
 
 ## Project Docs
 

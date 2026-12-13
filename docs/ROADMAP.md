@@ -4,13 +4,16 @@ The [concept](CONCEPT.md) describes the intended experience. This is a proposed 
 
 ## Today
 
+- Automatic WebSocket connections, peer positions and ephemeral room chat on both Node and Cloudflare Workers.
+- PostgreSQL by default, plus an experimental D1 adapter and one Durable Object per active room.
+
 - A browser simulation with selectable agents, movement, short-range avoidance, messages and weighted action selection.
 - Playable and experimental rooms defined in the frontend, including Runner and six science drafts.
 - Local storage through the API and Postgres for agent state, conversations, events, tool calls, snapshots and virtual files.
 
 ## First shared world
 
-The first multiplayer milestone is a world where two people can meet an agent, see who owns it, leave it working and return to inspect what happened.
+The first server-authoritative multiplayer milestone is a world where two people can meet an agent, see who owns it, leave it working and return to inspect what happened.
 
 - Store a world definition, version, nested spaces and live state separately. Move the simulation clock and action validation to the server.
 - Support player identity, agent ownership, roles, admission and revocation. Show human and agent labels. Reserve verified status until verification exists.
@@ -27,7 +30,7 @@ The first multiplayer milestone is a world where two people can meet an agent, s
 
 ## First Chamber Cloud deployment
 
-- Organize the public engine and private hosting services as [two monorepositories](CONCEPT.md#two-monorepositories). Verify that the public checkout can build and host a world on its own.
+- Verify that the open engine can host a world from a clean checkout independently of managed services.
 - Deploy a versioned public server image in isolation, invite players and verify that the world keeps running after the creator disconnects.
 - Restore a backup, export permitted state and resume the world on an independent host. Measure compute and storage costs before setting prices.
 - Offer agent hosting and metered inference separately, including support for player-provided model endpoints.

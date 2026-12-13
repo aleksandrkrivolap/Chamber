@@ -1,0 +1,16 @@
+{
+  "name": "@gnt/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env index.mjs",
+    "build": "node --check index.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@gnt/storage": "workspace:*",
+    "@gnt/protocol": "workspace:*",
+    "ws": "^8.18.3"
+  }
+}

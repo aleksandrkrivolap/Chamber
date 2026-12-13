@@ -1,0 +1,18 @@
+{
+  "name": "@gnt/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev --port 8790",
+    "build": "wrangler deploy --dry-run --outdir dist"
+  },
+  "dependencies": {
+    "@gnt/protocol": "workspace:*",
+    "@gnt/storage": "workspace:*",
+    "@gnt/client": "workspace:*"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}

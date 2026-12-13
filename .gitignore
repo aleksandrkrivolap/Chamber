@@ -1,4 +1,7 @@
 node_modules
+.turbo
+.wrangler
+.dev.vars*
 dist
 .DS_Store
 .env

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { connectRoom } from './room';
+import type { RoomEvent } from '@gnt/protocol';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 type ToolId = 'move' | 'scan' | 'hold' | 'report';
@@ -261,7 +263,11 @@ const chatMessages: ChatMessage[] = [
   },
 ];
 
-let activeChannel: ChannelId = 'agent';
+let activeChannel: ChannelId | 'room' = 'agent';
+let historyVersion = 0;
+let roomConnection: ReturnType<typeof connectRoom> | undefined;
+const peers = new Map<string, THREE.Group>();
+const roomChat: { from: string; text: string }[] = [];
 let selected = true;
 let scanPulse = 0;
 let moveMarkerPulse = 0;
@@ -761,7 +767,7 @@ commandButtons.forEach((button) => {
 
 chatTabs.forEach((tab) => {
   tab.addEventListener('click', () => {
-    activeChannel = tab.dataset.channel as ChannelId;
+    activeChannel = tab.dataset.channel as typeof activeChannel;
     renderChat();
   });
 });
@@ -850,6 +856,10 @@ window.addEventListener('pointercancel', stopPanelDrag);
 window.addEventListener('pointercancel', stopDevTerminalDrag);
 window.addEventListener('pointercancel', stopDevTerminalResize);
 window.addEventListener('pagehide', () => flushPersistentMutations(true));
+window.addEventListener('pagehide', () => roomConnection?.close());
+window.addEventListener('pageshow', event => {
+  if (event.persisted) joinLocation(activeLocation);
+});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     flushPersistentMutations(true);
@@ -1494,8 +1504,59 @@ function createGroundMist() {
   });
 }
 
+function removePeer(id: string) {
+  const peer = peers.get(id);
+  if (!peer) return;
+  peer.removeFromParent();
+  peer.traverse(child => {
+    if (child instanceof THREE.Sprite) {
+      child.material.map?.dispose();
+      child.material.dispose();
+    } else if (child instanceof THREE.Mesh) {
+      child.geometry.dispose();
+      child.material.dispose();
+    }
+  });
+  peers.delete(id);
+}
+
+function receiveRoomEvent(event: RoomEvent) {
+  const label = 'Player ' + event.id.slice(0, 5);
+  if (event.type === 'leave') removePeer(event.id);
+  if (event.type === 'chat') {
+    roomChat.push({ from: label, text: event.text });
+    if (roomChat.length > 60) roomChat.shift();
+    if (activeChannel === 'room') renderChat();
+  }
+  if (event.type !== 'position') return;
+  let peer = peers.get(event.id);
+  if (!peer) {
+    peer = createFallbackAgentModel(0x79d9ff);
+    peer.add(createAgentLabel(label, 0x79d9ff));
+    worldGroup.add(peer);
+    peers.set(event.id, peer);
+  }
+  peer.position.set(event.x, getWalkableHeightAt(event.x, event.z), event.z);
+}
+
+function joinLocation(location: LocationId) {
+  roomConnection?.close();
+  roomChat.length = 0;
+  if (activeChannel === 'room') renderChat();
+  roomConnection = connectRoom(API_BASE_URL, import.meta.env.VITE_WORLD_ID || 'default', location, receiveRoomEvent, () => {
+    peers.forEach((_, id) => removePeer(id));
+  });
+}
+
 function applyLocation(location: LocationId) {
+  if (activeLocation !== location) {
+    flushPersistentMutations();
+    chatMessages.length = 0;
+    renderChat();
+    void hydrateRoomHistory(location);
+  }
   activeLocation = location;
+  joinLocation(location);
   localStorage.setItem(LOCATION_STORAGE_KEY, location);
   environmentGroup.clear();
   worldColliders.length = 0;
@@ -5389,6 +5450,7 @@ function animate() {
   agentRuntimes.forEach((runtime) => runtime.mixer?.update(delta));
   updateCameraControls(delta);
   updateAgentMotion(delta);
+  roomConnection?.update(agent.position.x, agent.position.z);
   resolveAgentCollisions(delta);
   resolveWorldCollisions(delta);
   updateAutonomousAgents();
@@ -7203,6 +7265,18 @@ function sendChatMessage() {
     return;
   }
 
+  if (activeChannel === 'room') {
+    if (roomConnection?.chat(text)) {
+      roomChat.push({ from: 'You', text });
+      chatInputEl.value = '';
+    } else {
+      roomChat.push({ from: 'System', text: 'Room offline. Message not sent.' });
+    }
+    if (roomChat.length > 60) roomChat.shift();
+    renderChat();
+    return;
+  }
+
   chatMessages.push({
     from: activeChannel === 'agent' ? 'You' : 'Commander',
     text,
@@ -7304,7 +7378,8 @@ function renderChat() {
   });
 
   if (chatInputEl) {
-    chatInputEl.placeholder = activeChannel === 'agent' ? 'Message selected agent...' : 'Broadcast to all agents...';
+    chatInputEl.placeholder = activeChannel === 'room' ? 'Message room...' : activeChannel === 'agent' ? 'Message selected agent...' : 'Broadcast to all agents...';
+    chatInputEl.maxLength = activeChannel === 'room' ? 400 : 524288;
   }
 
   if (!chatLogEl) {
@@ -7313,8 +7388,8 @@ function renderChat() {
 
   chatLogEl.innerHTML = '';
 
-  chatMessages
-    .filter((message) => message.channel === activeChannel)
+  const messages = activeChannel === 'room' ? roomChat : chatMessages.filter(message => message.channel === activeChannel);
+  messages
     .slice(-28)
     .forEach((message) => {
       const item = document.createElement('article');
@@ -7593,9 +7668,22 @@ function persistCameraStateThrottled() {
   }
 }
 
-async function hydratePersistentState() {
+async function hydrateRoomHistory(location: LocationId) {
+  const version = ++historyVersion;
   try {
-    const response = await fetch(`${API_BASE_URL}/api/state`);
+    const response = await fetch(`${API_BASE_URL}/api/state?room=${location}`);
+    if (!response.ok) return;
+    const state = await response.json();
+    if (version === historyVersion && !chatMessages.length && state.messages?.length) hydrateMessages(state.messages);
+  } catch {
+    // A room can still run offline.
+  }
+}
+
+async function hydratePersistentState() {
+  const version = historyVersion;
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/state?room=${activeLocation}`);
     if (!response.ok) {
       throw new Error(`State request failed: ${response.status}`);
     }
@@ -7611,7 +7699,7 @@ async function hydratePersistentState() {
       persistAgent();
     }
 
-    if (state.messages?.length) {
+    if (version === historyVersion && state.messages?.length) {
       hydrateMessages(state.messages);
     }
 
@@ -8077,7 +8165,7 @@ function logToolCall(toolName: string, input: Record<string, unknown>, output: R
     status: 'succeeded',
     input,
     output,
-    channel: activeChannel,
+    channel: activeChannel === 'room' ? null : activeChannel,
     agent: serializeAgent(agentState),
   });
 }
@@ -8150,13 +8238,13 @@ function flushPersistentMutations(useBeacon = false) {
 
   const payload = JSON.stringify({ mutations });
   if (useBeacon && navigator.sendBeacon) {
-    const sent = navigator.sendBeacon(`${API_BASE_URL}/api/sync/batch`, new Blob([payload], { type: 'application/json' }));
+    const sent = navigator.sendBeacon(`${API_BASE_URL}/api/sync/batch?room=${activeLocation}`, new Blob([payload], { type: 'application/json' }));
     if (sent) {
       return;
     }
   }
 
-  void fetch(`${API_BASE_URL}/api/sync/batch`, {
+  void fetch(`${API_BASE_URL}/api/sync/batch?room=${activeLocation}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

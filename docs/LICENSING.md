@@ -51,7 +51,7 @@ someone else's account, inference subscription or live agent.
 
 ## Included model
 
-The files `public/models/RobotExpressive.glb` and `AgentPrefab01.glb` through
+The files `apps/client/public/models/RobotExpressive.glb` and `AgentPrefab01.glb` through
 `AgentPrefab10.glb` in the same directory are copies of
 [RobotExpressive](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/RobotExpressive)
 by Tomas Laulhe (Quaternius), modified by Don McCurdy. The

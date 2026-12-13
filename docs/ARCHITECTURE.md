@@ -1,18 +1,36 @@
 # Chamber Architecture
 
-Chamber is a browser-based 3D environment for persistent agents. The current project is intentionally small: a Three.js frontend, a Node HTTP API, and a Postgres database schema.
+Chamber uses pnpm workspaces and Turborepo. Multiplayer is on by default. Two server targets serve the same browser client.
 
-## Current Stack
+| Workspace | Responsibility |
+| --- | --- |
+| `apps/client` | Vite, Three.js, HUD, simulation and room WebSocket client |
+| `apps/server` | Node HTTP API, in-process WebSocket rooms and PostgreSQL |
+| `apps/worker` | Cloudflare Worker, Static Assets, D1 and a Durable Object per active world/room pair |
+| `packages/protocol` | Room paths, supported mutations and validation of live messages |
+| `packages/storage` | PostgreSQL and D1 adapters, starter files and PostgreSQL schema |
+
+## Storage boundaries
+
+One self-hosted Node instance uses one PostgreSQL database for its world. The additive migration tags previous history as `meadow`. The Worker scopes queries to its configured `WORLD_ID`. Several worlds can use a D1 database with distinct IDs. Agents and their files belong to the world in this prototype. History belongs to a room. Concurrent clients still share the prototype agent roster and can overwrite its state. Only use trusted test data.
+
+Live connections and positions stay out of the database. Each Node process tracks its own rooms, so run a single process per world. On Workers, route live connections by world and room to a Durable Object. A D1 database per room would complicate shared membership and cross-room access. Split high-load worlds across databases later if needed.
+
+The storage contract covers `ping`, `readState`, `applyMutationBatch`, `readAgentFilesystem` and `upsertFilesystemNode`. Additional providers implement these methods and own their migrations and transaction semantics. Test an isolated local server using `node scripts/check-store.mjs http://127.0.0.1:8787` and `TEST_SERVER=ws://127.0.0.1:8787 node --test apps/server/rooms.test.mjs`. The storage test writes data. D1 uses JSON records for the browser workload and does not seed the Postgres wiki or skill catalog.
+
+## Node and PostgreSQL
+
+### Current stack
 
 - Frontend: Vite, TypeScript, Three.js.
-- Backend: Node.js HTTP server in `server/index.mjs`.
-- Storage: Postgres, initialized from `db/init.sql`.
-- Runtime assets: GLB agent models in `public/models`.
-- Local development: Vite on port `5179`, API on port `8787`, Postgres through Docker Compose.
+- Backend: Node.js HTTP server in `apps/server/index.mjs`.
+- Storage: Postgres, initialized from `packages/storage/init.sql`.
+- Runtime assets: GLB agent models in `apps/client/public/models`.
+- Local development: Vite on port `5173`, API on port `8787`, Postgres through Docker Compose.
 
 ## Frontend
 
-The frontend lives mostly in `src/main.ts`.
+The frontend lives mostly in `apps/client/src/main.ts`.
 
 It owns:
 
@@ -22,15 +40,15 @@ It owns:
 - local simulation ticks for motion, autonomous actions, collision resolution, visual effects, and labels;
 - API calls for persistence, chat history, events, tool calls, snapshots, and agent filesystem nodes.
 
-`src/styles.css` owns the HUD and panel styling. `index.html` defines the static DOM containers used by the TypeScript entrypoint.
+`apps/client/src/styles.css` owns the HUD and panel styling. `apps/client/index.html` defines the static DOM containers used by the TypeScript entrypoint.
 
 ## Backend
 
-The backend lives in `server/index.mjs`.
+The backend lives in `apps/server/index.mjs`.
 
 It owns:
 
-- schema bootstrapping from `db/init.sql`;
+- schema bootstrapping from `packages/storage/init.sql`;
 - health checks;
 - agent upsert and delete operations;
 - persisted event, chat, tool call, card, snapshot, and filesystem endpoints;
@@ -41,7 +59,7 @@ There is also an experimental AI action endpoint, `/api/ai/next-action`, which c
 
 ## Database
 
-The schema in `db/init.sql` models the project as a persistent agent environment:
+The schema in `packages/storage/init.sql` models the project as a persistent agent environment:
 
 - `agent_types`: templates for kinds of agents.
 - `agents`: live agent identity, position, status, profile, and memory.
@@ -81,7 +99,7 @@ This split keeps durable identity and history in the database while allowing the
 
 ## From rooms to multiplayer worlds
 
-Today, switching rooms rebuilds the active location in `src/main.ts`. The browser advances time and chooses actions using weighted random selection. Closing the page stops this loop. Postgres stores agent data, but the prototype has no independently running world server.
+Today, switching rooms rebuilds the active location in `apps/client/src/main.ts`. The browser advances time and chooses actions using weighted random selection. Closing the page stops this loop. Postgres stores agent data, but the prototype has no independently running world server.
 
 In the [target design](CONCEPT.md), a world definition describes nested spaces, terrain, sectors, props, colliders, spawn points, routes, scripted systems and available actions. Storing colliders with the definition gives the simulation, editor and renderer the same geometry. Each run has its own participants, state, event history and snapshots.
 

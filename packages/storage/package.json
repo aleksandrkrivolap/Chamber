@@ -1,0 +1,13 @@
+{
+  "name": "@gnt/storage",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "pg": "8.20.0"
+  },
+  "exports": {
+    "./postgres": "./postgres.js",
+    "./d1": "./d1.js"
+  }
+}

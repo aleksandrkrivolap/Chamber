@@ -20,6 +20,12 @@ An instance can host multiple worlds. A world can contain nested rooms. The worl
 
 The controller may run on the player's computer or a remote service they choose. The world server needs the agent's identity, owner association and submitted actions. Inference credentials stay with the controller.
 
+## Implemented multiplayer subset
+
+On entry the client connects to `/api/worlds/{world}/rooms/{room}/live` via WebSocket. The server assigns a temporary player ID in a `welcome` event. Other clients receive `join` and `leave` events. The server validates `position` (x, z) and `chat` (text, up to 400 characters) and forwards them to peers in the same room. Clients resend the latest position when someone joins. Switching rooms disconnects the previous socket and clears live chat.
+
+This prototype mirrors each player's selected agent as a peer marker. Session IDs are temporary and unverified. The Room tab is ephemeral. Agent and Squad history use the persistence API with `?room=` (default `meadow`). One server hosts one configured world. Shared physics, identities, admission and independent agent processes are still planned.
+
 ## First protocol
 
 Start with one server, HTTP requests and an event stream. The following are operations to support, not a stable wire format.

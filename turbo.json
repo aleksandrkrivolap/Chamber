@@ -1,0 +1,41 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalDependencies": [
+    "brand.json",
+    ".env*"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**"
+      ],
+      "env": [
+        "BRAND_NAME",
+        "VITE_*"
+      ]
+    },
+    "test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "BRAND_NAME",
+        "VITE_*",
+        "DATABASE_URL",
+        "CHAMBER_*",
+        "OLLAMA_*"
+      ]
+    },
+    "@gnt/server#build": {
+      "outputs": []
+    }
+  }
+}
