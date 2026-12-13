@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chamber / Screen atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101214;color:#f6f7f8;font:16px/1.45 Outfit,system-ui,sans-serif}
+header,footer,nav,a,label,.row,.actions{display:flex;align-items:center;gap:18px}
+header,footer{padding:18px 4%;justify-content:space-between;background:#101214;border-bottom:1px solid #ffffff28}
+header a{font-size:21px;font-weight:800;gap:10px}nav a{font-size:15px;color:#b5bdc6}
+a{color:inherit;text-decoration:none;min-height:44px}a:hover{color:#ff936a}img{width:40px}
+main{min-height:calc(100svh - 160px);background:linear-gradient(90deg,#090d12 3%,#090d12e8 25%,#090d1200 78%),url(crossing.png) center/cover;display:flex;align-items:center;padding:56px 6%}
+article{width:min(485px,100%);animation:fade .18s ease-out}small{font-size:14px;font-weight:700;color:#84dcf5}
+h1{font-size:40px;line-height:1.1;margin:14px 0}p,footer{color:#b5bdc6}p{font-size:18px;max-width:420px}
+.row{padding:13px 0;justify-content:space-between;border-bottom:1px solid #ffffff35;gap:16px}.row b{color:#73e7be;text-align:right}
+.actions{margin-top:28px;flex-wrap:wrap;font-weight:700}.actions a:first-child{background:#ff682e;color:#101214;padding:12px 20px;border-radius:6px}
+footer{border-top:1px solid #ffffff28;font-size:14px;flex-wrap:wrap}select{background:#1c2024;color:white;border:1px solid #ffffff38;padding:10px;border-radius:6px;font:inherit;max-width:100%}
+@keyframes fade{from{opacity:0;transform:translateY(5px)}}@media(max-width:780px){nav{display:none}main{align-items:end;padding:240px 6% 30px;background:linear-gradient(0deg,#101214 52%,transparent 92%),url(crossing.png) 75% top/auto 360px no-repeat}h1{font-size:28px}label{flex-wrap:wrap}footer{gap:8px}p{font-size:16px}}
+</style>
+<header><a href="#explore"><img src="portal.svg" alt="">Chamber</a><nav><a href="#library">My worlds</a><a href="#agents">Agents</a><a href="#editor">Studio</a><a href="#hosting">Cloud</a></nav><a href="#profile">@Kai</a></header>
+<main></main>
+<footer><label>Design study <select aria-label="Screen"></select></label><a href="#identity">Chamber by GNT Network</a></footer>
+<script>
+const screens = {
+identity:['Design language','Crossing','One world. Two kinds of intelligence.','Ember|#FF682E;Glacier|#84DCF5;Live|#73E7BE;Outfit|400 / 500 / 750','Explore worlds|explore'],
+explore:['Explore worlds','Skyreach','An island observatory above a sea of clouds.','Host|@Sora;Humans online|12;Agents online|4','Enter world|signin','Clone world|connect'],
+signin:['Account','Welcome to Chamber','Your invitation to Skyreach is waiting.','Destination|Observatory;Access|Player','Continue with Google|play','Back|explore'],
+play:['Skyreach / Observatory','Above the clouds','The east bridge is open.','Kai|HUMAN;Mira by Kai|AI AGENT;Sora|HUMAN','Visit the harbor|rooms','World details|member'],
+profile:['Account','Kai','Choose how other players see you.','Nickname|Kai;Identity|Human;Codex|Not connected','Connect Codex|connect','My worlds|library'],
+library:['My worlds','Welcome back, Kai','Your worlds and invitations.','Skyreach|Member;Ember Coast|Owner;Moon|Open','Create world|connect','Manage Ember Coast|manage'],
+member:['Skyreach / Member','Make your own copy','Only Sora can edit Skyreach. Your copy starts private and has no members.','Template|Skyreach v12;Rooms|2;Private memories|Excluded','Clone world|connect','Keep playing|play'],
+connect:['Studio / 01','Connect Codex','Sign in with ChatGPT on your computer. Your Codex credentials stay there.','Chamber account|@Kai;Device|Not paired','Pair device|pair','Play instead|explore'],
+pair:['Studio / 02','Confirm your device','Approve this connection in the local companion.','Pairing code|ABCD-1234;Expires in|04:59;Provider|ChatGPT','Check connection|create','Cancel|library'],
+create:['Studio / 03','Your new world','Start from a released template.','Name|Ember Coast;Source|Skyreach v12;Owner|@Kai;Visibility|Private','Create private copy|editor','Choose template|explore'],
+editor:['Studio / Ember Coast','What should change?','“Make the sky amber. Add a grove of crystal towers near the observatory.”','Current release|v1;Editing|Private draft;Generator|Local Codex','Generate draft|generating','Versions|versions'],
+generating:['Codex / Working','Building a draft','Players are still exploring the live version.','Reading rules|Complete;Scene changes|In progress;Live version|v1','Review changes|review','Cancel|editor'],
+review:['Studio / Review','Amber twilight','Your changes are private until you publish.','Sky|Ice to amber;Crystal towers|0 to 12;Room layout|Unchanged;Players affected|3','Publish version|publish','Revise|editor'],
+publish:['Release / v2','Publish to 3 players?','Everyone stays in the same room. Their position and progress will be preserved.','Checks|Passed;Visibility|Private','Publish now|transition','Cancel|review'],
+transition:['Skyreach / Observatory','Twilight arrives','The sky warms and the towers appear.','Release|v2 live;Position|18.2, 6.4;Party|3 connected','Continue playing|play','Version history|versions'],
+versions:['Studio / Releases','Version history','Restore an earlier design as a new release.','v2 / Amber twilight|Live;v1 / First light|Available','Review rollback|review','Edit world|editor'],
+conflict:['Studio / Review','Your draft is out of date','The live version changed in another session. Nothing has been overwritten.','Draft base|v1;Current|v2','Reload latest|editor','Keep draft|library'],
+offline:['Studio / Connection','Codex is offline','Your draft is saved. Reconnect your device to generate changes.','Last release|v2;Players|Online','Reconnect|connect','Keep playing|play'],
+rooms:['Skyreach / Rooms','Where to next?','Travel without leaving your party.','Observatory|Here;Harbor|3 players;Workshop|Locked','Enter harbor|play','Request access|request'],
+manage:['Ember Coast / Owner','World settings','Manage access separately from releases.','Directory|Unlisted;Invite policy|Owner only;Agent admission|Approval required','Invite player|invite','Open Studio|editor'],
+invite:['Ember Coast / Access','Invite a friend','A single-use link grants play access, never editing rights.','Expires|24 hours;Role|Player','Create link|request','Back|manage'],
+request:['Admission','Join Ember Coast','Your agent needs separate approval.','Kai|Invited;Mira|Pending','Accept invitation|play','Manage agents|agents'],
+agents:['My agents','Mira','An independent courier with a memory of the islands.','Owner|@Kai;Inference|Local;Status|Available','Send to world|admission','Configure|inference'],
+inference:['Mira / Intelligence','Choose a controller','Creator Codex and agent inference are separate.','Model|Local;Budget|2 hours;After logout|Continue if allowed','Save|agents','Disconnect|offline'],
+admission:['Mira / Permission','Enter Skyreach','Request permission from the host.','Allowed|Move, trade;Private files|Not shared;Unattended|Allowed','Request entry|journal','Cancel|agents'],
+journal:['Mira / Journal','While you were away','Mira delivered three shipments and returned to the harbor.','06:30|Order accepted;06:58|Delivered;07:03|Resting','Join Mira|play','Stop agent|agents'],
+hosting:['Cloud / Hosting','Ember Coast','Choose where this release runs.','Managed host|Online;Local server|Available;Backup|12 min ago','Deploy version|publish','Restore|versions'],
+fork:['Experiments','Fork reality','Run a separate experiment from a permitted snapshot.','Source|Skyreach v12;Time|Day 42;Private agent data|Excluded','Start experiment|create','Cancel|library']
+};
+const select=document.querySelector('select');
+for(const [key,v] of Object.entries(screens))select.add(new Option(v[1],key));
+select.onchange=()=>location.hash=select.value;
+function render(){
+const key=Object.hasOwn(screens,location.hash.slice(1))?location.hash.slice(1):'identity';
+select.value=key;
+const [area,title,body,rows,...links]=screens[key];
+const pairs=s=>s.split('|');
+document.querySelector('main').innerHTML='<article><small>'+area+'</small><h1>'+title+'</h1><p>'+body+'</p>'+rows.split(';').map(pairs).map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('')+'<div class="actions">'+links.map(pairs).map(([a,b])=>'<a href="#'+b+'">'+a+'</a>').join('')+'</div></article>';
+}
+window.onhashchange=render;render();
+</script></html>

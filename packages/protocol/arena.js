@@ -40,7 +40,7 @@ export class Arena {
     this.state.active = active;
   }
 
-  join(socket, account = false, { identity, kind = 'human' } = {}) {
+  join(socket, account = false, { identity, kind = 'human', label } = {}) {
     if (this.players.size >= CAP) return false;
     do {
       this.next = (this.next % 9999) + 1;
@@ -51,7 +51,7 @@ export class Arena {
     const x = Math.sin(angle) * d,
       z = Math.cos(angle) * d;
     this.sim.spawn(id, x, z, 0.55);
-    this.players.set(id, { id, x, z, socket, account, kind, identity: identity || id, at: 0, seq: 0 });
+    this.players.set(id, { id, x, z, socket, account, kind, label, identity: identity || id, at: 0, seq: 0 });
     socket.send(JSON.stringify({ type: 'welcome', id, hz: HZ, rocks }));
     return id;
   }
@@ -113,7 +113,11 @@ export class Arena {
   }
 
   step(now = Date.now()) {
-    for (const p of this.players.values()) this.sim.steer(p.id, p.x, p.z);
+    const speed = (this.release?.manifest.speed ?? 100) / 100;
+    for (const p of this.players.values()) {
+      this.sim.steer(p.id, p.x, p.z);
+      if (speed !== 1) this.sim.scale_speed(p.id,speed);
+    }
     this.sim.tick();
     if (++this.frame % 3) return;
     this.advance(now);
@@ -129,10 +133,11 @@ export class Arena {
         if (ready[i] <= now && (x - gx) ** 2 + (z - gz) ** 2 < 1.4) {
           ready[i] = now + 30000;
           this.state.harvested++;
+          p.onHarvest?.(i);
         }
       p.cell = key(x, z);
       if (!grid.has(p.cell)) grid.set(p.cell, []);
-      grid.get(p.cell).push([p.id, +x.toFixed(3), +z.toFixed(3), p.account]);
+      grid.get(p.cell).push([p.id, +x.toFixed(3), +z.toFixed(3), p.account, p.kind, p.label]);
     }
     // Serialize once per occupied cell. A client never receives the entire distant scene.
     const frames = new Map();
@@ -146,6 +151,7 @@ export class Arena {
           cell,
           JSON.stringify({
             type: 'frame',
+            release: this.release,
             frame: this.frame,
             seconds,
             players,

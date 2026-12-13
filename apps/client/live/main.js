@@ -103,6 +103,7 @@ async function start() {
   }
   function create(clone) {
     if (!session.account) return toast('Sign in with Google first');
+    if ('connected' in session) return location.assign('/?clone='+encodeURIComponent(clone ? world : 'lobby'));
     modal(
       clone ? 'Clone world template' : 'Create world',
       clone ? current.name + ' copy' : '',

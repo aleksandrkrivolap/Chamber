@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { liveScenery } from './release.js';
 import { connectRoom, type StudioFrame } from './room';
 import { obstacle } from '../../../packages/protocol/studio.js';
 import type { RoomEvent } from '@gnt/protocol';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
 type ToolId = 'move' | 'scan' | 'hold' | 'report';
 type ChannelId = 'agent' | 'global';
@@ -272,6 +274,8 @@ let activeChannel: ChannelId | 'room' = hosted ? 'room' : 'agent';
 let historyVersion = 0;
 let roomConnection: ReturnType<typeof connectRoom> | undefined;
 const peers = new Map<string, THREE.Group>();
+let peerPrefab: ReturnType<GLTFLoader['loadAsync']> | undefined;
+const peerMotion = new Map<string, {mixer: THREE.AnimationMixer; walk?: THREE.AnimationAction; idle?: THREE.AnimationAction}>();
 const roomChat: { from: string; text: string }[] = [];
 let selected = true;
 let scanPulse = 0;
@@ -554,6 +558,7 @@ if (!canvas) {
 const gameCanvas = canvas;
 
 const scene = new THREE.Scene();
+const scenery = liveScenery(scene);
 scene.background = new THREE.Color(0xbfe7ff);
 scene.fog = new THREE.FogExp2(0xb8e8ff, 0.01);
 
@@ -1391,7 +1396,10 @@ function createAgentLabel(text: string, color: number) {
   context.font = '700 20px Trebuchet MS';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillText(text, 128, 32);
+  if (text.includes('\n')) {
+    context.font = '700 17px Trebuchet MS';
+    text.split('\n').forEach((line,i)=>context.fillText(line,128,22+i*20,224));
+  } else context.fillText(text, 128, 32, 224);
 
   const texture = new THREE.CanvasTexture(textureCanvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -1403,12 +1411,42 @@ function createAgentLabel(text: string, color: number) {
     }),
   );
   sprite.name = 'agent-label';
+  if (hosted) {
+    sprite.material.depthTest = false;
+    sprite.renderOrder = 1000;
+  }
   sprite.position.set(0, 2.65, 0);
   sprite.scale.set(1.9, 0.48, 1);
   return sprite;
 }
 
 function updateAgentLabels() {
+  if (hosted) {
+    // Keep names readable even with the overhead camera in science rooms.
+    const occupied: Array<{x:number;y:number}> = [];
+    const place = (group: THREE.Group, height: number) => {
+      const label = group.getObjectByName('agent-label');
+      if (!(label instanceof THREE.Sprite)) return;
+      label.getWorldPosition(tempLabelPosition);
+      tempLabelPosition.applyMatrix4(camera.matrixWorldInverse);
+      const scale = -2 * tempLabelPosition.z / camera.projectionMatrix.elements[5] / innerHeight;
+      tempLabelPosition.applyMatrix4(camera.projectionMatrix);
+      const x = (tempLabelPosition.x+1)*innerWidth/2;
+      const top = (1-tempLabelPosition.y)*innerHeight/2;
+      label.visible = scale>0 && x>=0 && x<=innerWidth && top>0 && top<innerHeight;
+      if (!label.visible) return;
+      label.scale.set(scale*height*4,scale*height,1);
+      const offset = Math.max(height*2+3-x,Math.min(0,innerWidth-height*2-3-x));
+      let y = top-height/2;
+      while (occupied.some(b=>Math.abs(b.x-x-offset)<136 && Math.abs(b.y-y)<31)) y-=32;
+      label.visible = y>70;
+      if (label.visible) occupied.push({x:x+offset,y});
+      label.center.set(0.5-offset/(height*4),0.5+(y-top)/height);
+    };
+    peers.forEach(peer=>place(peer,38));
+    place(agentObject,27);
+    return;
+  }
   const desiredScreenHeight = 38;
   const fovRadians = THREE.MathUtils.degToRad(camera.fov);
 
@@ -1513,6 +1551,30 @@ function createGroundMist() {
   });
 }
 
+async function dressPeer(id: string, group: THREE.Group, fallback: THREE.Group, color: number) {
+  peerPrefab ??= loader.loadAsync(AGENT_MODEL_PREFABS[0]);
+  const asset = await peerPrefab;
+  if (peers.get(id) !== group) return;
+  const model = cloneSkeleton(asset.scene);
+  tintAgentModel(model, color);
+  model.scale.setScalar(0.42);
+  model.traverse(mesh => {
+    if (mesh instanceof THREE.Mesh) {
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      mesh.userData.sharedGeometry = true;
+    }
+  });
+  group.add(model);
+  fallback.visible = false;
+  const mixer = new THREE.AnimationMixer(model);
+  const action = (name:string) => {
+    const clip = THREE.AnimationClip.findByName(asset.animations,name);
+    return clip ? mixer.clipAction(clip).play() : undefined;
+  };
+  peerMotion.set(id,{mixer,idle:action('Idle'),walk:action('Walking')});
+}
+
 function removePeer(id: string) {
   const peer = peers.get(id);
   if (!peer) return;
@@ -1522,15 +1584,18 @@ function removePeer(id: string) {
       child.material.map?.dispose();
       child.material.dispose();
     } else if (child instanceof THREE.Mesh) {
-      child.geometry.dispose();
-      child.material.dispose();
+      if (!child.userData.sharedGeometry) child.geometry.dispose();
+      if (child instanceof THREE.SkinnedMesh) child.skeleton.dispose();
+      for (const m of Array.isArray(child.material) ? child.material : [child.material]) m.dispose();
     }
   });
   peers.delete(id);
+  peerMotion.get(id)?.mixer.stopAllAction();
+  peerMotion.delete(id);
 }
 
 function receiveRoomEvent(event: RoomEvent) {
-  const label = 'Player ' + event.id.slice(0, 5);
+  const label = peers.get(event.id)?.name || 'Player ' + event.id.slice(0, 5);
   if (event.type === 'leave') removePeer(event.id);
   if (event.type === 'chat') {
     roomChat.push({ from: label, text: event.text });
@@ -1538,24 +1603,45 @@ function receiveRoomEvent(event: RoomEvent) {
     if (activeChannel === 'room') renderChat();
   }
   if (event.type !== 'position') return;
+  positionPeer(event);
+}
+
+function positionPeer(event: StudioFrame['players'][number]) {
   let peer = peers.get(event.id);
   if (!peer) {
-    peer = createFallbackAgentModel(0x79d9ff);
-    peer.add(createAgentLabel(label, 0x79d9ff));
+    const ai = event.kind==='agent';
+    const color = ai ? 0xff9b52 : 0x79d9ff;
+    const label = event.label ? (ai ? 'AI · '+event.label.replace(' by @','\nby @') : '@'+event.label+'\nHuman') : 'Player '+event.id.slice(0,5);
+    peer = new THREE.Group();
+    peer.name = label.replace('\n',' ');
+    const fallback = createFallbackAgentModel(color);
+    const badge = createAgentLabel(label, color);
+    badge.scale.set(3.2,0.8,1);
+    peer.add(fallback,badge);
     worldGroup.add(peer);
     peers.set(event.id, peer);
+    if (hosted) dressPeer(event.id,peer,fallback,color).catch(()=>{peerPrefab=undefined;});
   }
+  const dx=event.x-peer.position.x, dz=event.z-peer.position.z;
+  const moving=Math.hypot(dx,dz)>0.001;
+  if (moving) peer.rotation.y = Math.atan2(dx,dz);
+  const motion=peerMotion.get(event.id);
+  motion?.idle?.setEffectiveWeight(moving ? 0 : 1);
+  motion?.walk?.setEffectiveWeight(moving ? 1 : 0);
   peer.position.set(event.x, getWalkableHeightAt(event.x, event.z), event.z);
 }
 
 function receiveFrame(frame: StudioFrame, self: string) {
+  scenery.apply(frame.release);
+  if (frame.release && (activeLocation === 'meadow' || activeLocation === 'greece'))
+    skyGroup.visible = frame.release.manifest.sky === 'original';
   serverClock = frame.elapsed - performance.now() / 1000;
   const seen = new Set<string>();
   for (const player of frame.players) {
     const { id, x, z } = player;
     seen.add(id);
     if (id !== self) {
-      receiveRoomEvent({ type: 'position', id, x, z });
+      positionPeer(player);
       continue;
     }
     const dx = x - agentObject.position.x, dz = z - agentObject.position.z;
@@ -5504,9 +5590,11 @@ function createLighting() {
 }
 
 function animate() {
+  scenery.tick();
   const delta = Math.min(clock.getDelta(), 0.05);
   if (serverClock !== null) clock.elapsedTime = performance.now() / 1000 + serverClock;
   agentRuntimes.forEach((runtime) => runtime.mixer?.update(delta));
+  peerMotion.forEach(({mixer})=>mixer.update(delta));
   updateCameraControls(delta);
   if (!hosted) {
     updateAgentMotion(delta);

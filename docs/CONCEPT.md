@@ -35,6 +35,10 @@ A solar system might contain Earth, a city, a university and a laboratory. The l
 
 ## Create while playing
 
+The [first creator release](../design/chamber/flows.md) restricts edits and releases to the owner. A player can join without Codex. Creating, cloning and editing require connecting a local ChatGPT-authenticated Codex device. Clone a permitted world to become the owner of an independent copy. Other creator roles below describe the longer-term vision.
+
+Generation prepares an isolated draft while everyone plays the current release. The owner reviews and explicitly publishes. Compatible changes preserve the current room and position; incompatible changes require a migration plan. Publishing a release does not list the world or grant access.
+
 A creator should be able to describe a change in natural language, inspect the proposed code and assets, try the change in a running world and publish a version others can play or build on. This is what **vibe coding** means in Chamber.
 
 > Give the island seasons. Let players build shelters and trade resources. Run a second copy through ten winters and compare the settlements.

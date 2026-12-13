@@ -13,6 +13,8 @@
 
 *Create worlds. Bring intelligence. Play together.*
 
+[Alpha 1.0 workflow](docs/ALPHA.md): create a copy, publish a revision, invite a friend and run personal agents on a compatible host.
+
 **Multiplayer by default.** Try the [live arena](https://chamber.gnt.network) or run `corepack pnpm live` after installation. Open [localhost:8790](http://localhost:8790) in two tabs. Click the ground or use WASD. One server runs Rust/Rapier physics, resolves gem pickups and maintains the courier schedule. The local arena runs without an account.
 
 The ten original studio rooms use position relays and browser simulations in local development. Keep that development API private. The client also supports a hosted mode with server-driven movement and a shared simulation clock. See [runtime & wire protocol](docs/LIVE.md) for the boundary.
@@ -146,6 +148,10 @@ development terminal (disabled by default, local opt-in via `CHAMBER_DEV_TERMINA
 | `corepack pnpm preview` | Preview the production build locally. |
 
 ## Project Docs
+
+- [Design system and screen atlas](design/chamber/README.md)
+- [Player and creator journeys](design/chamber/flows.md)
+- [Local Codex companion](docs/CREATOR.md)
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Concept](docs/CONCEPT.md)

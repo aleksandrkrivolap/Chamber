@@ -63,6 +63,14 @@ pub extern "C" fn steer(id: u32, x: f32, z: f32) {
 }
 
 #[no_mangle]
+pub extern "C" fn scale_speed(id: u32, factor: f32) {
+    WORLD.with_borrow_mut(|w| {
+        let body = &mut w.bodies[w.handles[&id]];
+        body.set_linvel(*body.linvel() * factor.clamp(0.6, 1.4), true);
+    });
+}
+
+#[no_mangle]
 pub extern "C" fn tick() {
     WORLD.with_borrow_mut(|w| {
         let params = IntegrationParameters {

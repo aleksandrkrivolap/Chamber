@@ -1,8 +1,9 @@
 import { roomPath, type RoomEvent } from '@gnt/protocol';
 
 export type StudioFrame = {
+  release?: { version: number; manifest: {sky:string} };
   type: 'frame'; elapsed: number;
-  players: {id: string; x: number; z: number}[];
+  players: {id: string; x: number; z: number; kind?: 'human'|'agent'; label?: string}[];
 };
 
 export function connectRoom(base: string, world: string, room: string, receive: (event: RoomEvent) => void, clear: () => void,

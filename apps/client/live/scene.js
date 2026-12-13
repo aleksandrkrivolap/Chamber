@@ -1,10 +1,12 @@
 import * as T from 'three';
+import { liveScenery } from '../src/release.js';
 
 export function render(move, { canvas = document.querySelector('canvas'), watching = false } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(43, 1, 0.1, 180);
   scene.background = new T.Color(0x9de3ec);
+  const scenery = liveScenery(scene);
   scene.fog = new T.Fog(0xade9e4, 36, 75);
   scene.add(new T.HemisphereLight(0xfffadc, 0x92bacb, 2));
   const sun = new T.DirectionalLight(0xfff4ce, 2.1);
@@ -31,6 +33,7 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
     renderer.setPixelRatio(Math.min(devicePixelRatio, watching ? 1.25 : 1.75));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
+    if (!watching) camera.fov = Math.min(68,43 / Math.min(1,camera.aspect + 0.18));
     camera.updateProjectionMatrix();
   }
   resize();
@@ -101,7 +104,7 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
   const marker = shape(scene, new T.RingGeometry(0.65, 0.76, 32), 0xffffff, 0, 0.04, 0, 1, 1);
   marker.rotation.x = -Math.PI / 2;
   marker.visible = false;
-  function player(id, x, z, account) {
+  function player(id, x, z, account, kind, name) {
     const group = new T.Group(),
       label = document.createElement('span');
     if (!watching) document.querySelector('#labels').append(label);
@@ -109,9 +112,10 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
       bot = id === 0;
     label.textContent = bot
       ? 'Courier · NPC'
-      : (self ? 'You' : 'P' + id) + (account ? ' · Google' : ' · Guest');
-    label.style.color = self ? 'var(--mint)' : bot ? 'var(--gold)' : 'white';
-    const color = self ? 0x00e2b8 : bot ? 0xffae25 : 0x686cfc;
+      : kind === 'agent' ? 'AI · ' + name
+      : (self ? 'You' : name ? '@' + name : 'P' + id) + (account ? ' · Human' : ' · Guest');
+    label.style.color = self ? 'var(--mint)' : bot || kind === 'agent' ? 'var(--gold)' : 'white';
+    const color = self ? 0x00e2b8 : bot ? 0xffae25 : kind === 'agent' ? 0xff6729 : 0x686cfc;
     shape(group, disc, 0x4d8453, 0, 0.03, 0, 1.24, 0.01);
     shape(group, box, color, 0, 0.88, 0, 0.78, 0.74, 0.65);
     shape(group, box, 0xfff7df, 0, 1.57, 0, 0.95, 0.72, 0.85);
@@ -155,6 +159,7 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
   const focus = new T.Vector3(),
     projected = new T.Vector3();
   function draw(t) {
+    scenery.tick();
     const blend = 1 - Math.exp((last - t) / (watching ? 260 : 65));
     last = t;
     for (const { group, target } of actors.values()) group.position.lerp(target, blend);
@@ -179,10 +184,12 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
       projected.copy(group.position);
       projected.y += 2.7;
       projected.project(camera);
-      label.hidden = projected.z > 1 || projected.z < 0;
+      label.hidden = projected.z > 1 || projected.z < 0 || Math.abs(projected.x) > 1;
+      if (label.hidden) continue;
+      const inset = label.offsetWidth / 2 + 4;
       label.style.transform =
         'translate(-50%,-50%) translate(' +
-        ((projected.x + 1) * innerWidth) / 2 +
+        Math.max(inset,Math.min(innerWidth-inset,((projected.x + 1) * innerWidth) / 2)) +
         'px,' +
         ((1 - projected.y) * innerHeight) / 2 +
         'px)';
@@ -195,6 +202,7 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
   }
   if (!watching) renderer.setAnimationLoop(draw);
   function update(msg, id) {
+    scenery.apply(msg.release);
     me = id;
     if (msg.type === 'welcome') {
       if (!initialized) forest(msg.rocks);
@@ -207,9 +215,9 @@ export function render(move, { canvas = document.querySelector('canvas'), watchi
       return;
     }
     const seen = new Set();
-    for (const [id, x, z, account] of msg.courier ? [...msg.players, [0, ...msg.courier]] : msg.players) {
+    for (const [id, x, z, account, kind, name] of msg.courier ? [...msg.players, [0, ...msg.courier]] : msg.players) {
       seen.add(id);
-      if (!actors.has(id)) actors.set(id, player(id, x, z, account));
+      if (!actors.has(id)) actors.set(id, player(id, x, z, account, kind, name));
       actors.get(id).target.set(x, 0, z);
     }
     for (const [id, { group, label }] of actors)

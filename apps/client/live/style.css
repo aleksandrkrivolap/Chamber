@@ -21,6 +21,9 @@ body {
   overflow: hidden;
 }
 #labels span {
+  max-width: min(310px, 90vw);
+  text-overflow: ellipsis;
+  overflow: hidden;
   position: absolute;
   font: bold 11px system-ui;
   padding: 3px 6px;

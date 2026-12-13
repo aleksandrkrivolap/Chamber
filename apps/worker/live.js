@@ -64,6 +64,7 @@ export class World extends DurableObject {
     socket.accept();
     const id = this.arena.join(socket, request.headers.get('account') === 'true', {
       identity: request.headers.get('participant'),
+      label: request.headers.get('nickname'),
     });
     if (!id) {
       socket.close(1013, 'Full');
@@ -91,11 +92,17 @@ export class World extends DurableObject {
         this.ctx.waitUntil(this.checkpoint());
       } else this.arena.input(id, e.data);
     });
+    this.startLoop();
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+  startLoop() {
     if (!this.timer) {
       this.ctx.waitUntil(this.checkpoint());
       let last = Date.now();
       this.timer = setInterval(() => {
         const now = Date.now();
+        this.controllers?.expire(now);
+        if (!this.arena.players.size) return;
         for (let i = 0; i < 4 && now - last >= 1000 / HZ; i++) {
           this.arena.step(now);
           last += 1000 / HZ;
@@ -104,6 +111,5 @@ export class World extends DurableObject {
         if (now - last > 200) last = now;
       }, 1000 / HZ);
     }
-    return new Response(null, { status: 101, webSocket: pair[0] });
   }
 }
