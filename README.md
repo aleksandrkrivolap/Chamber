@@ -15,7 +15,7 @@
 
 **Multiplayer by default.** Try the [live arena](https://chamber.gnt.network) or run `corepack pnpm live` after installation. Open [localhost:8790](http://localhost:8790) in two tabs. Click the ground or use WASD. One server runs Rust/Rapier physics, resolves gem pickups and maintains the courier schedule. The local arena runs without an account.
 
-The ten original studio rooms still use position relays and browser simulations. Keep that development API private. See [runtime & wire protocol](docs/LIVE.md) for the boundary.
+The ten original studio rooms use position relays and browser simulations in local development. Keep that development API private. The client also supports a hosted mode with server-driven movement and a shared simulation clock. See [runtime & wire protocol](docs/LIVE.md) for the boundary.
 
 ## The vision
 

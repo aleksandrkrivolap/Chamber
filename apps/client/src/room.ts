@@ -1,7 +1,13 @@
 import { roomPath, type RoomEvent } from '@gnt/protocol';
 
-export function connectRoom(base: string, world: string, room: string, receive: (event: RoomEvent) => void, clear: () => void) {
-  const url = new URL(base + roomPath(world, room), window.location.href);
+export type StudioFrame = {
+  type: 'frame'; elapsed: number;
+  players: {id: string; x: number; z: number}[];
+};
+
+export function connectRoom(base: string, world: string, room: string, receive: (event: RoomEvent) => void, clear: () => void,
+  hosted?: { onFrame: (frame: StudioFrame, self: string) => void; onRace: (result: string) => void }) {
+  const url = new URL(hosted ? '/v1/live/' + encodeURIComponent(world) : base + roomPath(world, room), window.location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   let socket: WebSocket;
   let timer = 0;
@@ -9,19 +15,24 @@ export function connectRoom(base: string, world: string, room: string, receive: 
   let delay = 1000;
   let last = '';
   let next = 0;
+  let self = '';
 
   function open() {
     socket = new WebSocket(url);
     socket.onmessage = ({ data }) => {
       if (stopped) return;
-      const event: RoomEvent = JSON.parse(data);
+      const event = JSON.parse(data);
+      if (event.type === 'welcome') self = event.id;
+      if (event.type === 'frame') return hosted?.onFrame(event, self);
+      if (event.type === 'finish' || event.type === 'reset') return hosted?.onRace(event.type);
       if (event.type === 'join' || event.type === 'welcome') last = '';
       delay = 1000;
       receive(event);
     };
-    socket.onclose = () => {
+    socket.onclose = ({ code }) => {
       if (stopped) return;
       clear();
+      if (code === 4001) return;
       timer = window.setTimeout(open, delay);
       delay = Math.min(delay * 2, 30000);
     };
@@ -31,10 +42,10 @@ export function connectRoom(base: string, world: string, room: string, receive: 
   return {
     update(x: number, z: number) {
       const now = performance.now();
-      if (now < next || socket.readyState !== WebSocket.OPEN) return;
+      if ((!hosted && now < next) || socket.readyState !== WebSocket.OPEN) return;
       next = now + 100;
       const data = JSON.stringify({ type: 'position', x: +x.toFixed(2), z: +z.toFixed(2) });
-      if (last !== data) socket.send(data);
+      if (hosted || last !== data) socket.send(data);
       last = data;
     },
     chat(text: string) {

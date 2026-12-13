@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { connectRoom } from './room';
+import { connectRoom, type StudioFrame } from './room';
+import { obstacle } from '../../../packages/protocol/studio.js';
 import type { RoomEvent } from '@gnt/protocol';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -217,7 +218,10 @@ type AgentFilesystemNode = {
 
 const AGENT_MODEL_PREFABS = Array.from({ length: 10 }, (_, index) => `/models/AgentPrefab${String(index + 1).padStart(2, '0')}.glb`);
 // Storage identifiers must survive a display-name change.
-const STORAGE_NAMESPACE = 'chamber';
+const hostedScene = document.body.dataset.scene;
+const hostedWorld = document.body.dataset.id;
+const hosted = !!hostedWorld && !!hostedScene;
+const STORAGE_NAMESPACE = hosted ? 'chamber.' + hostedWorld : 'chamber';
 const LOCATION_STORAGE_KEY = `${STORAGE_NAMESPACE}.location.v1`;
 
 let agent: AgentState = {
@@ -244,6 +248,7 @@ let agent: AgentState = {
   },
 };
 
+if (hosted) agent.name = 'You';
 const agents: AgentState[] = [agent];
 const agentRuntimes = new Map<string, AgentRuntime>();
 const agentPalette = [0x46f2bc, 0xffcf5a, 0xff7a90, 0x79d9ff, 0xb48cff, 0x9ee36d, 0xff9b52, 0xf6f7ff];
@@ -263,7 +268,7 @@ const chatMessages: ChatMessage[] = [
   },
 ];
 
-let activeChannel: ChannelId | 'room' = 'agent';
+let activeChannel: ChannelId | 'room' = hosted ? 'room' : 'agent';
 let historyVersion = 0;
 let roomConnection: ReturnType<typeof connectRoom> | undefined;
 const peers = new Map<string, THREE.Group>();
@@ -559,7 +564,7 @@ const renderer = new THREE.WebGLRenderer({
 });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !hosted || (!getSimulationRoomConfig(hostedScene!) && window.innerWidth >= 768);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -597,9 +602,9 @@ const skyGroup = new THREE.Group();
 scene.add(skyGroup);
 let moonEarthObject: THREE.Object3D | null = null;
 
-const grassTexture = makeGrassTexture();
-const moonTexture = makeMoonTexture();
-const greekTerrainTexture = makeGreekTerrainTexture();
+const grassTexture = !hosted || hostedScene === 'meadow' ? makeGrassTexture() : null;
+const moonTexture = !hosted || hostedScene === 'moon' ? makeMoonTexture() : null;
+const greekTerrainTexture = !hosted || hostedScene === 'greece' ? makeGreekTerrainTexture() : null;
 const floorMaterial = new THREE.MeshStandardMaterial({
   color: 0xa4d76b,
   map: grassTexture,
@@ -643,7 +648,11 @@ worldGroup.add(meadowPath);
 const environmentGroup = new THREE.Group();
 environmentGroup.name = 'environment-props';
 worldGroup.add(environmentGroup);
-let activeLocation: LocationId = restoreLocationState();
+let activeLocation: LocationId = hosted && isLocationId(hostedScene!) ? hostedScene! : restoreLocationState();
+let serverClock: number | null = null;
+let runnerInputAt = 0;
+let followingRunner = false;
+let receivedFrame = false;
 
 const ringTexture = makeRingTexture();
 const selectionRing = new THREE.Mesh(
@@ -731,7 +740,7 @@ updateCamera();
 renderHud(true);
 renderChat();
 renderRoster();
-hydratePersistentState();
+if (!hosted) hydratePersistentState();
 
 window.addEventListener('resize', handleResize);
 window.addEventListener('keydown', handleKeyDown);
@@ -1539,13 +1548,55 @@ function receiveRoomEvent(event: RoomEvent) {
   peer.position.set(event.x, getWalkableHeightAt(event.x, event.z), event.z);
 }
 
+function receiveFrame(frame: StudioFrame, self: string) {
+  serverClock = frame.elapsed - performance.now() / 1000;
+  const seen = new Set<string>();
+  for (const player of frame.players) {
+    const { id, x, z } = player;
+    seen.add(id);
+    if (id !== self) {
+      receiveRoomEvent({ type: 'position', id, x, z });
+      continue;
+    }
+    const dx = x - agentObject.position.x, dz = z - agentObject.position.z;
+    const moving = Math.hypot(dx, dz) > 0.001;
+    if (moving) agentObject.rotation.y = Math.atan2(dx, dz);
+    agentObject.position.set(x, getWalkableHeightAt(x, z), z);
+    agent.position = vectorToPosition(agentObject.position);
+    if (!receivedFrame && !getSimulationRoomConfig(activeLocation) && activeLocation !== 'runner') {
+      cameraTarget.copy(agentObject.position);
+      updateCamera();
+    }
+    if (!moving) hideMoveMarker();
+    playAgentAnimation(moving ? 'Walking' : 'Idle');
+  }
+  peers.forEach((_, id) => { if (!seen.has(id)) removePeer(id); });
+  receivedFrame = true;
+  const status = document.getElementById('status');
+  if (status && status.textContent !== 'Live') status.textContent = 'Live';
+  const count = document.getElementById('online');
+  if (count) count.textContent = frame.players.length + ' online';
+}
+
 function joinLocation(location: LocationId) {
   roomConnection?.close();
   roomChat.length = 0;
   if (activeChannel === 'room') renderChat();
-  roomConnection = connectRoom(API_BASE_URL, import.meta.env.VITE_WORLD_ID || 'default', location, receiveRoomEvent, () => {
+  roomConnection = connectRoom(API_BASE_URL, hostedWorld || import.meta.env.VITE_WORLD_ID || 'default', location, receiveRoomEvent, () => {
     peers.forEach((_, id) => removePeer(id));
-  });
+    receivedFrame = false;
+    const status = document.getElementById('status');
+    if (status) status.textContent = 'Reconnecting';
+  }, hosted ? {
+    onFrame: receiveFrame,
+    onRace: result => {
+      const notice = document.getElementById('race');
+      if (notice) {
+        notice.textContent = result === 'finish' ? 'Finished!' : 'Back to start';
+        notice.animate([{opacity:1}, {opacity:0}], {duration:2000, fill:'forwards'});
+      }
+    },
+  } : undefined);
 }
 
 function applyLocation(location: LocationId) {
@@ -2472,6 +2523,13 @@ function updateRunnerRoom(delta: number) {
     }
   });
 
+  if (hosted) {
+    runnerRockets.forEach(({object}, i) => {
+      const {x,z} = obstacle(i, clock.elapsedTime);
+      object.position.set(x, 1.65, z);
+    });
+    return;
+  }
   updateRunnerRace(delta);
   updateRunnerRockets(delta);
   checkRunnerRocketHits();
@@ -5430,8 +5488,8 @@ function createLighting() {
   const key = new THREE.DirectionalLight(0xffefbf, 4.3);
   key.position.set(-18, 28, -12);
   key.castShadow = true;
-  key.shadow.mapSize.width = 2048;
-  key.shadow.mapSize.height = 2048;
+  key.shadow.mapSize.width = hosted ? 1024 : 2048;
+  key.shadow.mapSize.height = hosted ? 1024 : 2048;
   key.shadow.camera.near = 1;
   key.shadow.camera.far = 70;
   key.shadow.camera.left = -32;
@@ -5447,13 +5505,16 @@ function createLighting() {
 
 function animate() {
   const delta = Math.min(clock.getDelta(), 0.05);
+  if (serverClock !== null) clock.elapsedTime = performance.now() / 1000 + serverClock;
   agentRuntimes.forEach((runtime) => runtime.mixer?.update(delta));
   updateCameraControls(delta);
-  updateAgentMotion(delta);
-  roomConnection?.update(agent.position.x, agent.position.z);
-  resolveAgentCollisions(delta);
-  resolveWorldCollisions(delta);
-  updateAutonomousAgents();
+  if (!hosted) {
+    updateAgentMotion(delta);
+    roomConnection?.update(agent.position.x, agent.position.z);
+    resolveAgentCollisions(delta);
+    resolveWorldCollisions(delta);
+    updateAutonomousAgents();
+  }
   updateAgentLabels();
   updateEffects(delta);
   renderer.render(scene, camera);
@@ -6329,6 +6390,22 @@ function updateMoonRovers(delta: number) {
       return;
     }
 
+    if (hosted) {
+      // Reconstruct the closed route from the world epoch, including time spent asleep.
+      const lengths = rover.route.map((point, i) => point.distanceTo(rover.route[(i+1) % rover.route.length]));
+      let travel = (clock.elapsedTime * rover.speed) % lengths.reduce((sum, n) => sum + n, 0);
+      for (const [i, length] of lengths.entries()) {
+        if (travel > length) { travel -= length; continue; }
+        const a = rover.route[i], b = rover.route[(i + 1) % rover.route.length];
+        const x = THREE.MathUtils.lerp(a.x,b.x,travel/length), z = THREE.MathUtils.lerp(a.y,b.y,travel/length);
+        rover.object.position.set(x, getWalkableHeightAt(x,z), z);
+        rover.object.rotation.y = Math.atan2(b.x-a.x,b.y-a.y) - Math.PI / 2;
+        rover.collider.x = x;
+        rover.collider.z = z;
+        break;
+      }
+      return;
+    }
     const target = rover.route[rover.routeIndex];
     const position = rover.object.position;
     const dx = target.x - position.x;
@@ -6421,7 +6498,8 @@ function updateMoonAirlocks(delta: number) {
     let nearestOuter = Number.POSITIVE_INFINITY;
     let nearestInner = Number.POSITIVE_INFINITY;
     let nearestChamber = Number.POSITIVE_INFINITY;
-    agents.forEach((agentState) => {
+    const occupants = hosted ? [agentObject, ...peers.values()] : agents;
+    occupants.forEach((agentState) => {
       nearestOuter = Math.min(nearestOuter, Math.hypot(agentState.position.x - airlock.worldOuter.x, agentState.position.z - airlock.worldOuter.z));
       nearestInner = Math.min(nearestInner, Math.hypot(agentState.position.x - airlock.worldInner.x, agentState.position.z - airlock.worldInner.z));
       nearestChamber = Math.min(nearestChamber, Math.hypot(agentState.position.x - airlock.worldChamber.x, agentState.position.z - airlock.worldChamber.z));
@@ -6507,6 +6585,15 @@ function updateRunnerAgentControls(delta: number) {
 
   const moveX = (keys.has('arrowright') || keys.has('d') ? 1 : 0) - (keys.has('arrowleft') || keys.has('a') ? 1 : 0);
   const moveZ = (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0);
+  if (hosted) {
+    const moving = !!(moveX || moveZ);
+    if ((moving && performance.now() >= runnerInputAt) || (!moving && followingRunner)) {
+      roomConnection?.update(agent.position.x + moveX * 3.4, agent.position.z + moveZ * 4.6);
+      runnerInputAt = performance.now() + 80;
+      followingRunner = moving;
+    }
+    return;
+  }
   if (moveX === 0 && moveZ === 0) {
     if (agent.status === 'Moving') {
       agent.status = 'Idle';
@@ -6559,6 +6646,17 @@ function updateSimulationRoom(delta: number) {
     if (motion === 'molecule') {
       const velocity = object.userData.velocity as THREE.Vector3;
       const bounds = object.userData.bounds as { x: number; z: number; minY: number; maxY: number };
+      if (hosted) {
+        const start = object.userData.start ??= object.position.clone();
+        const bounce = (v: number, low: number, high: number) => {
+          const span = high - low;
+          return high - Math.abs(THREE.MathUtils.euclideanModulo(v - low, 2 * span) - span);
+        };
+        object.position.set(bounce(start.x + velocity.x * elapsed, -bounds.x, bounds.x),
+          bounce(start.y + velocity.y * elapsed, bounds.minY, bounds.maxY),
+          bounce(start.z + velocity.z * elapsed, -bounds.z, bounds.z));
+        return;
+      }
       object.position.addScaledVector(velocity, delta);
       if (Math.abs(object.position.x) > bounds.x) {
         velocity.x *= -1;
@@ -6639,7 +6737,8 @@ function updateSimulationRoom(delta: number) {
     }
 
     if (motion === 'fieldLine') {
-      object.rotation.y += delta * 0.05;
+      if (hosted) object.rotation.y = elapsed * 0.05;
+      else object.rotation.y += delta * 0.05;
       if (object instanceof THREE.Line && object.material instanceof THREE.LineBasicMaterial) {
         object.material.opacity = 0.18 + Math.sin(elapsed * 1.4 + Number(object.userData.phase ?? 0)) * 0.08;
       }
@@ -6927,6 +7026,11 @@ function handleKeyDown(event: KeyboardEvent) {
     runCommand('patrol');
   }
   if (key === 'c') {
+    if (hosted) {
+      setChatCollapsed(false);
+      chatInputEl?.focus();
+      return;
+    }
     runCommand('agent-chat');
   }
   if (key === 'm') {
@@ -7121,6 +7225,11 @@ function issueMove(targetAgent: AgentState, point: THREE.Vector3, source: MoveSo
     selected = true;
   }
   const navigablePoint = getClearNavigablePoint(runtime.object.position, point);
+  if (hosted) {
+    roomConnection?.update(navigablePoint.x, navigablePoint.z);
+    setMoveMarkerPosition(vectorToPosition(navigablePoint), true);
+    return;
+  }
   targetAgent.destination = {
     x: navigablePoint.x,
     y: navigablePoint.y,
@@ -7972,6 +8081,7 @@ function updateAgentLabel(agentState: AgentState) {
 }
 
 async function loadAgentFilesystem(agentId: string) {
+  if (hosted) return;
   renderAgentFilesystem(agentId, true);
 
   try {
@@ -8193,6 +8303,7 @@ function serializeAgent(agentState = agent) {
 }
 
 function postPersistent(path: string, body: Record<string, unknown>) {
+  if (hosted) return;
   queuePersistentMutation(path, body);
 }
 
