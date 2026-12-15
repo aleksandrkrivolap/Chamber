@@ -1,0 +1,130 @@
+// Runs against an isolated data directory and a real stdio MCP transport.
+import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
+import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';
+import WebSocket from 'ws';
+
+const root=fileURLToPath(new URL('.',import.meta.url));
+const folder=mkdtempSync(join(tmpdir(),'chamber-e2e-'));
+const clients=[],sockets=[];
+let child,origin;
+async function boot(){
+ child=spawn(join(root,'target/release/chamber-host'),[],{env:{PATH:process.env.PATH,CHAMBER_BIND:origin?new URL(origin).host:'127.0.0.1:0',CHAMBER_DATA:folder},stdio:['ignore','pipe','inherit']});
+ const [data]=await once(child.stdout,'data',{signal:AbortSignal.timeout(10000)});
+ origin=data.toString().trim().split(' ').at(-1);
+}
+async function stop(){
+ for(const socket of sockets)socket.terminate();
+ if(child?.exitCode===null){child.kill();await once(child,'exit')}
+}
+async function connect(scope){
+ const client=new Client({name:'local-test',version:'1'});
+ await client.connect(new StdioClientTransport({command:process.execPath,args:[join(root,'../world-mcp/server.js'),origin,folder,scope],env:{CHAMBER_OWNER_FILE:join(folder,'owner.json')}}));
+ clients.push(client);
+ return async (name,args={})=>{
+   const result=await client.callTool({name,arguments:args});
+   if(result.isError)throw Error(result.content[0].text);
+   return JSON.parse(result.content[0].text);
+ };
+}
+const post=(route,body,cookie='')=>fetch(origin+'/v1/'+route,{method:'POST',headers:{origin,'content-type':'application/json',cookie},body:JSON.stringify(body)});
+async function visit(){
+ const r=await fetch(origin+'/v1/session');
+ return r.headers.get('set-cookie').split(';')[0];
+}
+async function play(world,cookie='',site=origin){
+ const socket=new WebSocket(origin.replace('http','ws')+'/v1/live/'+world,{origin:site,headers:{cookie}});
+ sockets.push(socket);
+ const frames=[];
+ socket.on('message',data=>{frames.push(JSON.parse(data));if(frames.length>120)frames.shift()});
+ await once(socket,'open');
+ let seq=0;
+ return {send:m=>socket.send(JSON.stringify({...m,seq:++seq})),async until(f){
+   for(let i=0;i<150;i++){const frame=frames.findLast(f);if(frame)return frame;await sleep(40)}
+   throw Error('No matching frame: '+f+'; keys: '+Object.keys(frames.at(-1)??{}));
+ }};
+}
+try{
+ await boot();
+ const a=await play('lobby'),b=await play('lobby');
+ await assert.rejects(play('lobby','','https://example.org'),/403/);
+ const {id}=await a.until(f=>f.type==='welcome');
+ const row=f=>f.players?.find(p=>p[0]===id);
+ const start=await b.until(f=>f.count===2&&row(f));
+ a.send({type:'move',x:7,z:2});
+ await b.until(f=>row(f)&&row(f)[1]>row(start)[1]+.3);
+ const coast=await play('coast');
+ await coast.until(f=>f.coast&&f.count===1);
+ coast.send({type:'run',x:0,z:0,yaw:0,buttons:4});
+ await coast.until(f=>f.coast?.cars.some(c=>c[11]?.[0]==='enter'));
+ console.log('Native lobby movement, origin isolation and Coast OK');
+ const m=await connect('new');
+ assert.equal((await m('login')).authenticated,true);
+ const {id:world}=await m('create',{name:'Test'});
+ const draft=await m('request_edit',{world,base:0,prompt:'Test local workspace'});
+ const {key}=JSON.parse(readFileSync(join(folder,'owner.json')));
+ const task=await fetch(origin+'/v1/creator/read',{method:'POST',headers:{origin,authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify({world,job:draft.job})}).then(r=>r.json());
+ assert.match(task.live.manifest.project['scene.js'],/export function render/);
+ await m('discard',{world,job:draft.job,confirm:true});
+ await assert.rejects(m('create',{name:'Duplicate'}));
+ const other=await connect('new');await other('login');
+ await assert.rejects(other('review',{world}));
+ await assert.rejects(play(world));
+ const cookies=[await visit(),await visit()];
+ for(const cookie of cookies){
+   const {url}=await m('invite',{world});
+   const ticket=new URLSearchParams(new URL(url).hash.slice(1)).get('invite');
+   assert.equal((await post('join',{ticket},cookie)).status,200);
+   assert.equal((await post('join',{ticket},cookie)).status,403);
+ }
+ writeFileSync(join(folder,'scene.js'),'export function render(){return ()=>{}}');
+ writeFileSync(join(folder,'release.js'),'export const value=0');
+ writeFileSync(join(folder,'world.json'),JSON.stringify({sdk:2,assets:'none',colliders:[],rules:{}}));
+ async function publish(base,mode){
+   writeFileSync(join(folder,'server.json'),JSON.stringify({sdk:3,mode,actions:{award:{give:{coin:5},shared:{points:2},once:true}}}));
+   const include=['server.json','world.json'];
+   const {fingerprint}=await m('inspect',{include});
+   const {job}=await m('stage',{world,base,include,fingerprint,note:'mode '+mode});
+   assert.equal((await m('review',{world,draft:true})).fingerprint,fingerprint);
+   await assert.rejects(m('stage',{world,base,include,fingerprint,note:'conflict'}));
+   const result=await m('release',{world,base,job,confirm:true});
+   assert.equal(result.version,base+1);
+   assert.equal(result.synced,true);
+ }
+ await publish(0);
+ const p=await play(world,cookies[0]), q=await play(world,cookies[1]);
+ await p.until(f=>f.count===2);
+ p.send({type:'action',name:'award',version:1});
+ await p.until(f=>f.progress?.inventory.coin===5);
+ await q.until(f=>f.progress?.shared.points===2&&!f.progress.inventory.coin);
+ const build=await (await post('environment',{world,version:1},cookies[0])).json();
+ assert.ok(build.files['scene.js']&&!Object.hasOwn(build.files,'server.json'));
+ assert.equal((await post('environment',{world,version:1},await visit())).status,403);
+ for(const [i,mode] of ['pulse','relay','orbit'].entries()){
+   await publish(i+1,mode);
+   for(const actor of [p,q])await actor.until(f=>f.release?.version===i+2&&f[mode]&&f.count===2);
+ }
+ console.log('MCP stages, version conflicts, invitation, private progress, SDK 3 modes OK');
+ await m('directory',{world,listed:true});
+ assert.equal((await fetch(origin+'/v1/resolve/'+world)).status,200);
+ await m('logout');await assert.rejects(m('worlds'));
+ await stop();await boot();
+ const again=await play(world,cookies[0]);
+ await again.until(f=>f.orbit&&f.progress?.inventory.coin===5);
+ const owned=await connect('owned');await owned('login');
+ const {job}=await owned('restore',{world,base:4,version:1});
+ await owned('release',{world,base:4,job,confirm:true});
+ await again.until(f=>f.release?.version===5&&f.progress.inventory.coin===5&&!f.orbit);
+ console.log('Restart, rollback and owner scope OK');
+}finally{
+ for(const client of clients)await client.close();
+ await stop();
+ rmSync(folder,{recursive:true,force:true});
+}

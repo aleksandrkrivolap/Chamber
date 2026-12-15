@@ -68,6 +68,7 @@ export class Coast {
       id,x,z,body,y:0,vy:0,a:0,speed:0,hp:100,heat:0,car:null,seq:0,
       input:stopped,taps:0,until:0,act:'idle',cool:0,cash:0,stage:0,origin:{x:0,z:0}};
     this.players.set(id,p);
+    this.rosterChanged=true;
     body.person=p;
     socket.send(JSON.stringify({type:'welcome',id,hz:HZ,mode:'coast',rocks:[]}));
     return id;
@@ -78,6 +79,7 @@ export class Coast {
     if(p.car)this.exit(p);
     Composite.remove(this.engine.world,p.body);
     this.players.delete(id);
+    this.rosterChanged=true;
     for(const o of this.extras)if(o.target===id)this.dropNpc(o);
     for(const v of this.cars.values()){
       if(v.target===id)v.target=null;
@@ -523,13 +525,17 @@ export class Coast {
   broadcast(now){
     const players=[...this.players.values()];
     const presence=this.presence();
-    const roster=players.map(({id,label,kind})=>({id,label,kind}));
+    // Membership changes promptly; repeat occasionally for slow consumers.
+    const roster=this.rosterChanged||this.frame%(HZ*2)===0
+      ? players.map(({id,label,kind})=>({id,label,kind})) : undefined;
+    this.rosterChanged=false;
+    const vehicles=[...this.cars.values()];
     for(const p of players){
       if(p.socket.readyState!==1||p.socket.bufferedAmount>65536)continue;
       const near=o=>dist(p,o)<115;
       const nearby=players.filter(near);
       const fall=o=>o.fall?[round((this.frame-o.fall.start)/HZ),round(o.fall.a),o.fall.side,round(o.fall.speed)]:null;
-      const cars=[...this.cars.values()].filter(near).map(v=>[v.id,round(v.x),round(v.z),round(v.a),v.type,v.color,v.hp,v.driver,round(v.speed),v.steer,
+      const cars=vehicles.filter(near).map(v=>[v.id,round(v.x),round(v.z),round(v.a),v.type,v.color,v.hp,v.driver,round(v.speed),v.steer,
         !!(v.traffic||v.target&&!v.officer),v.door?[v.door.mode,v.door.side,round((this.frame-v.door.start)/doorTicks),round(v.door.fromX),round(v.door.fromZ)]:null]);
       const people=this.people.filter(o=>o.hp&&dist(p,o)<58).map(o=>[o.id,round(o.x),round(o.z),round(o.a),fall(o),!!o.home,round(o.speed),o.outfit]);
       p.socket.send(JSON.stringify({type:'frame',frame:this.frame,seconds:Math.floor((now-this.state.epoch)/1000),

@@ -40,6 +40,16 @@ test('presence counts distinct identities without exposing them or counting traf
   assert.equal(nameplate('Driver','npc').role,'NPC');
   assert.equal(nameplate('Rider','human',false).role,'Guest');
 });
+test('broadcast roster only on membership changes and periodic refresh',()=>{
+  const {c,frames,tick}=run(2);
+  assert.equal(frames[0].roster.length,2);
+  tick(2);
+  assert.equal(frames[0].roster,undefined);
+  c.leave(2);tick(2);
+  assert.equal(frames[0].roster.length,1);
+  tick(54);
+  assert.equal(frames[0].roster.length,1);
+});
 test('Chamber rejects stale and malformed city commands',()=>{
   const good={type:'run',seq:7,x:0,z:1,yaw:0,buttons:1};
   assert.ok(controls(JSON.stringify(good),6));

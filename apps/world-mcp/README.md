@@ -14,7 +14,7 @@ Run with Node 22.13+ after workspace install. Set the MCP client's command to
 }
 ```
 
-The portal must support the World MCP grant endpoints. The MCP server is local;
+For an [independent host](../../docs/SELF_HOST.md), set `CHAMBER_OWNER_FILE` only for a trusted local MCP process. Otherwise the portal must support the World MCP grant endpoints. The MCP server is local;
 never run it on behalf of untrusted users. Only configure a trusted origin and a
 source directory dedicated to one game. A raw GNT discovery endpoint is not a portal.
 

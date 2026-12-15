@@ -1,16 +1,18 @@
 # Chamber Architecture
 
-Chamber uses pnpm workspaces and Turborepo. Multiplayer is on by default. Two server targets serve the same browser client.
+Chamber uses pnpm workspaces and Turborepo. Multiplayer is on by default. The live client speaks GNT/1 to either the [native host](SELF_HOST.md) or the [Worker runtime](LIVE.md). The original Studio client and its storage API are a separate development stack.
 
 | Workspace | Responsibility |
 | --- | --- |
 | `apps/client` | Vite, Three.js, HUD, simulation and room WebSocket client |
-| `apps/server` | Node HTTP API, in-process WebSocket rooms and PostgreSQL |
+| `apps/server/src` | Rust HTTP and WebSocket host, authoritative native Rapier arena and SQLite |
+| `apps/server/sdk.mjs` | Local SDK runtime: server rules, per-world SQLite, Rapier 3D, Coast and owner releases |
+| `apps/server/index.mjs` | Studio Node HTTP API, in-process WebSocket rooms and PostgreSQL |
 | `apps/worker` | Cloudflare Worker, Static Assets, D1 and a Durable Object per active world/room pair |
 | `packages/protocol` | Room paths, supported mutations and validation of live messages |
 | `packages/storage` | PostgreSQL and D1 adapters, starter files and PostgreSQL schema |
 
-## Storage boundaries
+## Studio storage boundaries
 
 One self-hosted Node instance uses one PostgreSQL database for its world. The additive migration tags previous history as `meadow`. The Worker scopes queries to its configured `WORLD_ID`. Several worlds can use a D1 database with distinct IDs. Agents and their files belong to the world in this prototype. History belongs to a room. Concurrent clients still share the prototype agent roster and can overwrite its state. Only use trusted test data.
 

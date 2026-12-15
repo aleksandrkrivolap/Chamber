@@ -20,7 +20,11 @@ An instance can host multiple worlds. A world can contain nested rooms. The worl
 
 The controller may run on the player's computer or a remote service they choose. The world server needs the agent's identity, owner association and submitted actions. Inference credentials stay with the controller.
 
-## Implemented multiplayer subset
+## Live multiplayer
+
+See [GNT/1](LIVE.md) for the WebSocket wire format and [independent hosts](SELF_HOST.md) for DNS discovery and owner workflows. The following older API belongs to Studio only.
+
+## Studio multiplayer subset
 
 On entry the client connects to `/api/worlds/{world}/rooms/{room}/live` via WebSocket. The server assigns a temporary player ID in a `welcome` event. Other clients receive `join` and `leave` events. The server validates `position` (x, z) and `chat` (text, up to 400 characters) and forwards them to peers in the same room. Clients resend the latest position when someone joins. Switching rooms disconnects the previous socket and clears live chat.
 

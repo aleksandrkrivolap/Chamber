@@ -12,12 +12,18 @@ if(!root||!['new','owned'].includes(scope)||new URL(origin).origin!==origin||
    !/^https:\/\//.test(origin)&&!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))
   throw Error('Usage: node server.js HTTPS_ORIGIN GAME_DIRECTORY [new|owned]');
 const server=new McpServer({name:'gnt-world',version:'0.1.0'});
+const localFile=process.env.CHAMBER_OWNER_FILE;
+function localKey(){
+  const owner=JSON.parse(readFileSync(localFile,'utf8'));
+  if(owner.origin!==origin||!/^\w{64}$/.test(owner.key))throw Error('Owner file must match the configured host');
+  return owner.key;
+}
 let token;
 async function call(action,data={}){
   if(!token)throw Error('Run login and approve in the portal first');
   const headers={'content-type':'application/json',origin,authorization:'Bearer '+token};
   if(scope==='new'){
-    try{headers['x-gnt-creator']=readFileSync(join(homedir(),'.chamber-creator',hash(origin)),'utf8')}
+    try{headers['x-gnt-creator']=localFile?localKey():readFileSync(join(homedir(),'.chamber-creator',hash(origin)),'utf8')}
     catch{throw Error('Pair Creator on this computer first')}
   }
   const r=await fetch(origin+'/v1/creator/'+action,{method:'POST',headers,body:JSON.stringify(data),
@@ -36,9 +42,18 @@ const world=z.string().regex(/^[a-z0-9-]{1,64}$/),job=z.string().uuid(),base=z.n
 const source={entry:z.string().default('scene.js'),width:z.number().positive().default(20),length:z.number().positive().default(30),
   include:z.array(z.string()).max(96).default([])};
 const status=world=>call('status',{world});
+if(localFile)tool('request_edit','Create an owner job for the local Creator CLI. Does not run Codex or publish.',{
+  world,base,prompt:z.string().min(1).max(4000)
+},args=>call('start',args));
 tool('login','Return a browser approval URL. User must verify the code. Scope is fixed at server start.',{},async()=>{
   token??='mcp_'+randomBytes(32).toString('hex');
   const digest=hash(token);
+  if(localFile){
+    const r=await fetch(origin+'/v1/creator/local-login',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
+      headers:{origin,authorization:'Bearer '+localKey(),'content-type':'application/json'},body:JSON.stringify({scope,digest})});
+    if(!r.ok)throw Error('Local owner login rejected');
+    return r.json();
+  }
   return {url:origin+'/mcp#digest='+digest+'&scope='+scope,code:digest.slice(0,10).toUpperCase(),scope};
 });
 tool('logout','Revoke this session.',{},async()=>{const result=await call('mcp-logout');token=null;return result});

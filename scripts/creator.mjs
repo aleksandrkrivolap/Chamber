@@ -120,7 +120,14 @@ async function main() {
 }
 async function generate(world,job) {
   if (!loggedIn()) throw Error('Run codex login with ChatGPT first.');
-  const key = readFileSync(device,'utf8');
+  const owner=process.env.CHAMBER_OWNER_FILE;
+  let key;
+  if(owner){
+    if(action!=='generate')throw Error('Self-hosted owner key is for manual generation only');
+    const local=JSON.parse(readFileSync(owner,'utf8'));
+    if(local.origin!==url.origin||!/^\w{64}$/.test(local.key))throw Error('Owner file must match the configured host');
+    key=local.key;
+  }else key=readFileSync(device,'utf8');
   const task = await call('read',{world,job,protocol:2,sdk:3},key);
   if (!task.live?.manifest || typeof task.prompt !== 'string') throw Error('Invalid draft');
   console.log('Generating for',url.origin,world);

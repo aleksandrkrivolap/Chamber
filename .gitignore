@@ -15,4 +15,5 @@ pnpm-debug.log*
 __pycache__/
 *.pyc
 target/
+.chamber/
 wrangler.production.jsonc

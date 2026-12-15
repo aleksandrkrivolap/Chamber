@@ -92,7 +92,7 @@ async function start() {
     document.head.append(script);
   }
   if (ticket) {
-    if (!session.account) toast('Sign in with Google to join this world');
+    if (!session.account && !session.selfHosted) toast('Sign in with Google to join this world');
     else {
       try {
         return go((await api('join', { ticket })).world);

@@ -20,7 +20,18 @@ These screenshots show **hosted worlds**. This repository includes the engine, p
 
 ## Run locally
 
-### Multiplayer in two tabs
+### Chamber Core 1.0: independent host
+
+Install Rust 1.85.1+ (Cargo and a native compiler) and Node 22.13+ with Corepack. From the repository root:
+
+```sh
+corepack pnpm install --frozen-lockfile
+corepack pnpm selfhost
+```
+
+Open [the Rust lobby](http://127.0.0.1:8800/) or [Sundown Drive](http://127.0.0.1:8800/?world=coast) in two tabs. No cloud account, Wrangler or external database required. [Host a custom world, invite players, run MCP and register a domain](docs/SELF_HOST.md).
+
+### Alternative: Worker emulator in two tabs
 
 Use Node 22.13+ with Corepack. No account, PostgreSQL or remote deployment is required for this path.
 
@@ -49,7 +60,8 @@ Open the same link in two tabs. Each tab gets its own player.
 | Layer | Responsibility |
 | :--- | :--- |
 | [Browser client](apps/client/live) | Three.js draws the scene and sends player input over WebSocket. Published browser code runs in a sandboxed frame. |
-| [Live server](apps/worker/live.js) | A Durable Object owns each arena. It simulates movement, resolves interactions and broadcasts frames. |
+| [Native server](apps/server/src) | Rust owns WebSockets, admission, backpressure and the native arena. A local Node process runs the SDK modes and Coast. |
+| [Edge server](apps/worker/live.js) | A Durable Object owns each arena. It simulates movement, resolves interactions and broadcasts frames. |
 | [GNT/1 and World SDK](packages/protocol) | Shared rules validate actions, costs, cooldowns and rewards. The host supplies storage, not direct database access to game code. |
 | [Physics](packages/physics) | The reference arena runs Rust/Rapier compiled to WebAssembly. The compiled module is included. |
 
