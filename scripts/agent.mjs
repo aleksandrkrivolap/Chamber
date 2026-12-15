@@ -1,7 +1,7 @@
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const [, , address, model='llama3.2', goal='Collect nearby crystals. Otherwise explore with others.'] = process.argv;
+const [, , address, model='llama3.2', goal='Collect crystals, deliver them to stations and win rewards. Otherwise explore with others.'] = process.argv;
 const origin = new URL(address);
 if (origin.protocol !== 'https:' && !(origin.protocol === 'http:' && ['localhost','127.0.0.1'].includes(origin.hostname)))
   throw Error('Use an HTTPS portal or localhost');
@@ -32,9 +32,10 @@ async function step(target) {
 
 const memory=[];
 async function decide(state) {
-  const {x,z,room,gems=[],nearby}=state;
+  const {x,z,room,gems=[],nearby,goals=[]}=state;
   const distance=t=>Math.hypot(t.x-x,t.z-z);
   const candidates=gems.map(([,x,z])=>({action:'collect',x,z})).sort((a,b)=>distance(a)-distance(b)).slice(0,4);
+  candidates.unshift(...goals.map(({x,z})=>({action:'redeem',x,z})));
   if (room==='runner') candidates.push({action:'race',x:0,z:-85});
   for (const peer of nearby.slice(0,3)) candidates.push({action:'follow '+peer.kind,x:peer.x,z:peer.z});
   for (const [a,b] of [[4,4],[-4,4],[-4,-4],[4,-4]])
@@ -46,7 +47,7 @@ async function decide(state) {
     body:JSON.stringify({model,stream:false,options:{num_predict:64,temperature:0},
       format:{type:'object',properties:{index:{type:'integer',enum:choices.map(t=>t.index)}},required:['index']},
       messages:[
-        {role:'system',content:'You play a simulation. Pick one destination index from choices. Prefer the nearest crystal for collection. Goal: '+goal},
+        {role:'system',content:'Pick one destination index. For rewards prefer the first available redeem destination. Otherwise collect nearby crystals. Goal: '+goal},
         {role:'user',content:JSON.stringify({room,x,z,memory,choices})},
       ]}),
   });

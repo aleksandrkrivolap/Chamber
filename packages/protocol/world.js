@@ -16,7 +16,7 @@ function collider(c){
 export function worldSpec(files){
   if(!Object.hasOwn(files,'world.json'))return null;
   const s=JSON.parse(files['world.json']);
-  if(s?.sdk!==2 || !['none','nature'].includes(s.assets) ||
+  if(s?.sdk!==2 || !['none','nature','lunar'].includes(s.assets) ||
     !Array.isArray(s.colliders)||s.colliders.length>768||!s.colliders.every(collider)||
     !s.rules || typeof s.rules!=='object'||Array.isArray(s.rules)||
     !Object.entries(s.rules).every(([k,v])=>Object.hasOwn(ranges,k)&&number(v,...ranges[k]))||

@@ -23,6 +23,10 @@ export function connectRoom(base: string, world: string, room: string, receive: 
     socket.onmessage = ({ data }) => {
       if (stopped) return;
       const event = JSON.parse(data);
+      if (hosted && event.type === 'room-chat') {
+        window.dispatchEvent(new CustomEvent('room-chat',{detail:event}));
+        return;
+      }
       if (event.type === 'welcome') self = event.id;
       if (event.type === 'frame') return hosted?.onFrame(event, self);
       if (event.type === 'finish' || event.type === 'reset') return hosted?.onRace(event.type);

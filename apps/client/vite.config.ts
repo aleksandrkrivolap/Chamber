@@ -19,7 +19,7 @@ export default defineConfig(({mode})=>({
       handler(html) {
         const title = name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
         return html
-          .replaceAll('{{icon}}', brand.icon)
+          .replaceAll('{{icon}}', mode === 'live' ? `../public${brand.icon}?no-inline` : brand.icon)
           .replaceAll('{{accent}}', brand.accent)
           .replaceAll('{{secondaryAccent}}', brand.secondaryAccent)
           .replaceAll('{{name}}', () => title);

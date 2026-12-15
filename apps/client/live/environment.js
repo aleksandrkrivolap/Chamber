@@ -4,16 +4,22 @@ import { rocks } from '../../../packages/protocol/arena.js';
 import bootstrap from './sandbox-boot.js?raw';
 import assetModule from './assets.js?raw';
 import {worldSpec} from '../../../packages/protocol/world.js';
+import {Game,serverSpec} from '../../../packages/protocol/game.js';
+
+export function previewRules(project){
+  const spec=serverSpec(project);
+  return spec ? new Game(spec,{load(){},commit(){}}) : null;
+}
 
 let library;
-let groveArt;
+const catalogs=new Map();
 async function modules(files) {
   if (!validProject(files)) throw Error('Invalid project');
   await init;
   const result = {};
   const spec=worldSpec(files);
   for (const [name,source] of Object.entries(files)) {
-    if(name==='world.json')continue;
+    if(name==='world.json'||name==='server.json')continue;
     let code = source;
     for (const {s,e,n,d} of parse(source)[0].reverse()) {
       if (d !== -1 || !n || !(n === 'three' || (n.startsWith('./') && Object.hasOwn(files,n.slice(2)))))
@@ -28,18 +34,20 @@ async function modules(files) {
   }).catch(e=>{library=null;throw e;});
   result.three=await library;
   if(spec)result['sdk/world']='export default '+JSON.stringify(spec);
-  if(spec?.assets==='nature'||files['old-growth.js']==='// old-growth-v1'){
-    groveArt??=fetch('/nature-v1.json').then(async r=>{
-      if(!r.ok)throw Error('Old Growth assets unavailable');
+  if(['nature','lunar'].includes(spec?.assets)||files['old-growth.js']==='// old-growth-v1'){
+    const pack=spec?.assets==='lunar'?'lunar':'nature';
+    if(!catalogs.has(pack))catalogs.set(pack,fetch('/'+pack+'-v1.json',{cache:'no-store'}).then(async r=>{
+      if(!r.ok)throw Error('World assets unavailable');
       return JSON.stringify(await r.json());
-    }).catch(e=>{groveArt=null;throw e;});
-    if(spec)result['sdk/assets']=assetModule+'\nexport default await catalog('+await groveArt+');';
-    else result.three+='\nglobalThis.groveAssets='+await groveArt+';\n';
+    }).catch(e=>{catalogs.delete(pack);throw e;}));
+    const art=await catalogs.get(pack);
+    if(spec)result['sdk/assets']=assetModule+'\nexport default await catalog('+art+');';
+    else result.three+='\nglobalThis.groveAssets='+art+';\n';
   }
   return result;
 }
 
-export function sandbox(parent,{preview=false,watching=false,move,ready,failed}) {
+export function sandbox(parent,{preview=false,watching=false,move,action,ready,failed}) {
   const frame=document.createElement('iframe');
   frame.sandbox='allow-scripts';
   frame.referrerPolicy='no-referrer';
@@ -88,6 +96,10 @@ export function sandbox(parent,{preview=false,watching=false,move,ready,failed})
       ready();
     }
     if(watching)return;
+    if(active && data?.type==='action' && typeof data.name==='string' && /^[a-z][a-z0-9_]{0,31}$/.test(data.name)){
+      action?.(data.name);
+      return;
+    }
     if(active && grove && data?.type==='run' && [data.x,data.z].every(v=>Number.isFinite(v)&&Math.abs(v)<=1)){
       if(performance.now()-windowStart>=1000){burst=0;windowStart=performance.now()}
       if(++burst<=60)move(0,0,{x:data.x,z:data.z,fast:!!data.fast,jump:!!data.jump});
@@ -129,7 +141,8 @@ export function sandbox(parent,{preview=false,watching=false,move,ready,failed})
 export function previewProject(parent,manifest,ready,failed) {
   const {project,...settings}=manifest;
   let x=0,z=1,tx=x,tz=z;
-  const game=sandbox(parent,{preview:true,ready,failed:()=>{clearInterval(timer);failed();},move:(a,b)=>{tx=a;tz=b;}});
+  const rules=previewRules(project);
+  const game=sandbox(parent,{preview:true,ready,action:name=>rules?.action(1,name,x,z,Date.now()),failed:()=>{clearInterval(timer);failed();},move:(a,b)=>{tx=a;tz=b;}});
   const start=performance.now(), respawn=new Map();
   let harvested=0, frame=0;
   game.push({type:'welcome',id:1,hz:30,rocks},1);
@@ -140,11 +153,13 @@ export function previewProject(parent,manifest,ready,failed) {
     const gems=[];
     for(let i=0;i<24;i++) {
       if(respawn.get(i)>seconds) continue;
-      const r=4+(i%4)*2, gx=Math.sin(i*2.4)*r,gz=Math.cos(i*2.4)*r;
-      if ((x-gx)**2+(z-gz)**2<1.4) {respawn.set(i,seconds+30);harvested++;}
+      const r=4+(i%4)*2;
+      const [gx,gz]=rules?.site(i,respawn.get(i)??0)??[Math.sin(i*2.4)*r,Math.cos(i*2.4)*r];
+      if ((x-gx)**2+(z-gz)**2<1.4) {respawn.set(i,seconds+(rules?.spec.pickupSeconds??30));harvested++;rules?.harvest(1,Date.now(),null,i);}
       else gems.push([i,gx,gz]);
     }
-    game.push({type:'frame',frame:frame+=3,seconds,gems,harvested,players:[[1,x,z,true,'human','Owner'],[2,3,-2,true,'human','Guest']],
+    rules?.visit(1,x,z,Date.now());
+    game.push({type:'frame',progress:rules?.snapshot(1),frame:frame+=3,seconds,gems,harvested,players:[[1,x,z,true,'human','Owner'],[2,3,-2,true,'human','Guest']],
       count:2,courier:[Math.cos(seconds/6)*9,Math.sin(seconds/6)*9],deliveries:0,release:{version:1,manifest:settings}},1);
   }
   tick();
@@ -162,7 +177,7 @@ export function environmentPlayer(world,move,renderBase,notify) {
   // Never forward chat, editor keystrokes, shortcuts or arbitrary text to a world.
   for (const event of ['keydown','keyup']) window.addEventListener(event,e=>{
     if (!current || e.target!==document.body || e.altKey || e.ctrlKey || e.metaKey ||
-        !/^(Key[WASD]|Arrow(Left|Right|Up|Down)|Space|ShiftLeft|ShiftRight)$/.test(e.code)) return;
+        !/^(Key[WASDFQER]|Arrow(Left|Right|Up|Down)|Space|ShiftLeft|ShiftRight)$/.test(e.code)) return;
     current.input({type:'key',event,code:e.code,key:e.key});
   });
   const blur=()=>current?.input({type:'blur'});
@@ -170,6 +185,7 @@ export function environmentPlayer(world,move,renderBase,notify) {
   document.addEventListener('focusin',blur);
   function activate(target) {
     const candidate=sandbox(document.body,{
+      action:name=>{if(current===candidate)move(0,0,{type:'action',name,version:target})},
       move, ready:()=>{
         current?.dispose();
         current=candidate;

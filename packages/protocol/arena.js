@@ -1,3 +1,6 @@
+import { PulseMatch } from './pulse.js';
+import { RelayMatch } from './relay.js';
+import { OrbitMatch } from './orbit.js';
 export const HZ = 30;
 export const CAP = 128;
 export const rocks = Array.from({ length: 36 }, (_, i) => {
@@ -41,6 +44,8 @@ export class Arena {
   }
 
   join(socket, account = false, { identity, kind = 'human', label } = {}) {
+    if(this.match instanceof OrbitMatch && (!account || kind!=='human' || this.players.size>=24))return false;
+    if(this.match instanceof RelayMatch && (!account || kind!=='human' || this.players.size>=6))return false;
     if (this.players.size >= CAP) return false;
     do {
       this.next = (this.next % 9999) + 1;
@@ -58,9 +63,24 @@ export class Arena {
   }
 
   leave(id) {
+    this.match?.remove(id);
     this.rosterChanged = true;
+    const key=this.players.get(id)?.identity;
     if (this.players.delete(id)) this.sim.remove(id);
+    if(this.game && !Array.from(this.players.values()).some(p=>p.identity===key)){
+      this.game.online.delete(key);
+      this.game.nextCheck.delete(key);
+    }
   }
+
+  set game(game){
+    this.match?.dispose?.();
+    this.rulesEngine=game;
+    this.match=game?.spec.mode==='orbit' && this.sim.space ? new OrbitMatch(this) :
+      game?.spec.mode==='pulse' ? new PulseMatch(this) :
+      game?.spec.mode==='relay' && this.sim.grove ? new RelayMatch(this) : null;
+  }
+  get game(){return this.rulesEngine}
 
   // Only the host selects the physics implementation. Keep the same sockets and IDs.
   switchSimulation(sim) {
@@ -83,10 +103,44 @@ export class Arena {
     } catch {
       return;
     }
+    if(this.match instanceof OrbitMatch){
+      const clock=typeof m?.name==='string'&&m.name.startsWith('fly_')?'flightAt':'actionAt';
+      if(m?.type!=='action'||!p.account||p.kind!=='human'||m.version!==this.release.version||
+          !Number.isSafeInteger(m.seq)||m.seq<=p.seq||now-(p[clock]??-100)<18)return;
+      p.seq=m.seq;
+      p[clock]=now;
+      this.match.input(id,m.name,now);
+      return;
+    }
+    if(this.match?.down(id) && !(this.match instanceof RelayMatch && m?.type==='action' &&
+        typeof m.name==='string' && /^role_[012]$/.test(m.name)))return;
+    if(m?.type==='action'){
+      if(!this.game || !p.account || p.kind!=='human' || !Number.isSafeInteger(m.seq) ||
+         m.seq<=p.seq || m.version!==this.release.version)return;
+      if(this.match instanceof PulseMatch && (m.name==='pulse_ready'||m.name==='pulse_armory')){
+        p.seq=m.seq;
+        this.match.loaded(id,now,m.name==='pulse_armory');
+        return;
+      }
+      if(now-(p.actionAt??0)<100)return;
+      p.seq=m.seq;
+      p.actionAt=now;
+      if(this.match instanceof RelayMatch){
+        this.match.cast(id,m.name,now);
+        return;
+      }
+      if(this.match && typeof m.name==='string' && /^pulse(_\d{1,4})?$/.test(m.name)){
+        this.match.fire(id,Number(m.name.split('_')[1]),now);
+        return;
+      }
+      this.game.action(p.identity,m.name,this.sim.coord(id,0),this.sim.coord(id,1),now);
+      return;
+    }
     if(this.sim.grove && m?.type==='run'){
       if(!Number.isSafeInteger(m.seq)||m.seq<=p.seq||![m.x,m.z].every(v=>Number.isFinite(v)&&Math.abs(v)<=1)
           || typeof m.fast!=='boolean'||typeof m.jump!=='boolean')return;
       p.seq=m.seq;
+      if(m.x||m.z||m.jump)this.match?.ready(id,now);
       this.sim.run(id,m);
       return;
     }
@@ -100,17 +154,20 @@ export class Arena {
     )
       return;
     Object.assign(p, { x: m.x, z: m.z, seq: m.seq });
+    this.match?.ready(id,now);
     if(this.sim.grove)this.sim.move(id,m.x,m.z);
   }
 
   gemsAt(now) {
+    if(this.match instanceof RelayMatch)return [];
     const { epoch, ready } = this.state;
     const gems = [];
     for (let i = 0; i < ready.length; i++) {
       if (ready[i] > now) continue;
       const a = i * 2.4 + Math.floor((ready[i] - epoch) / 1000),
         r = 4 + (i % 4) * 2;
-      gems.push([i, Math.sin(a) * r, Math.cos(a) * r]);
+      const site=this.game?.site(i,(ready[i]-epoch)/1000);
+      gems.push([i,...(site??[Math.sin(a)*r,Math.cos(a)*r])]);
     }
     return gems;
   }
@@ -133,20 +190,28 @@ export class Arena {
     }
     const motion=this.sim.grove ? Object.fromEntries(players.map(([id])=>[id,this.sim.pose(id)])) : undefined;
     return { seconds, players, count: this.players.size, presence: this.presence(),motion,
+      shared:this.game?.shared,
       courier:this.sim.grove ? this.sim.courier() : this.state.active ? courier(seconds) : null,
       active: this.state.active, gems: this.gemsAt(now) };
   }
 
   step(now = Date.now()) {
+    if(this.match instanceof OrbitMatch){
+      this.advance(now);
+      this.match.step(now);
+      if(++this.frame%2===0)this.match.broadcast(now);
+      return;
+    }
     const speed = (this.release?.manifest.speed ?? 100) / 100;
     if(!this.sim.grove) for (const p of this.players.values()) {
       this.sim.steer(p.id, p.x, p.z);
       if (speed !== 1) this.sim.scale_speed(p.id,speed);
     }
-    if(this.sim.grove)this.sim.tick(this.state.active);
+    if(this.sim.grove)this.sim.tick(this.state.active && (!this.match || (this.match instanceof PulseMatch && this.players.size===1)));
     else this.sim.tick();
     if (++this.frame % 3 && !this.sim.grove) return;
     this.advance(now);
+    this.match?.step(now);
     const grid = new Map(),
       key = (x, z) => Math.floor(x / 24) * 32 + Math.floor(z / 24);
     const { epoch, ready } = this.state;
@@ -155,12 +220,20 @@ export class Arena {
     for (const p of this.players.values()) {
       const x = this.sim.coord(p.id, 0),
         z = this.sim.coord(p.id, 1);
-      for (const [i, gx, gz] of gems)
+      const eligible=this.game && ((p.account && p.kind==='human') || (p.kind==='agent' && this.game.spec.agents));
+      const down=this.match?.down(p.id);
+      if(!down)for (const [i, gx, gz] of gems)
         if (ready[i] <= now && (x - gx) ** 2 + (z - gz) ** 2 < (this.sim.rules?.pickupRadius??Math.sqrt(1.4))**2 && (!this.sim.grove || this.sim.pose(p.id)[0]<=.96)) {
-          ready[i] = now + (this.sim.rules?.respawn??30)*1000;
+          ready[i] = now + (this.game?.spec.pickupSeconds??this.sim.rules?.respawn??30)*1000;
           this.state.harvested++;
+          if(eligible)this.game.harvest(p.identity,now,this.state,i);
           p.onHarvest?.(i);
         }
+      if(!down && !this.match?.result && eligible && this.game.auto.size && (!this.sim.grove || this.sim.pose(p.id)[0]<=.96)){
+        const receipt=this.game.visit(p.identity,x,z,now);
+        if(receipt)p.onTrade?.(receipt);
+        if(receipt==='bank')this.match?.point?.(p.id,now);
+      }
       p.cell = key(x, z);
       if (!grid.has(p.cell)) grid.set(p.cell, []);
       grid.get(p.cell).push([p.id, +x.toFixed(3), +z.toFixed(3), p.account, p.kind, p.label]);
@@ -170,7 +243,7 @@ export class Arena {
     const roster = this.rosterChanged || this.frame % (HZ * 5) === 0
       ? Array.from(this.players.values(), ({ id, label, kind }) => ({ id, label, kind })) : undefined;
     this.rosterChanged = false;
-    for (const { socket, cell } of this.players.values()) {
+    for (const { socket, cell, identity, account, kind } of this.players.values()) {
       if (socket.readyState !== 1 || socket.bufferedAmount > 65536) continue;
       if (!frames.has(cell)) {
         const players = [];
@@ -185,6 +258,8 @@ export class Arena {
             frame: this.frame,
             seconds,
             players,
+            pulse:this.match instanceof PulseMatch ? this.match.snapshot(players,now) : undefined,
+            relay:this.match instanceof RelayMatch ? this.match.snapshot(now) : undefined,
             count: this.players.size,
             courier: this.sim.grove ? this.sim.courier() : this.state.active ? courier(seconds) : null,
             motion: this.sim.grove ? Object.fromEntries([[0,this.sim.courierPose()],...players.map(([id])=>[id,this.sim.pose(id)])]) : undefined,
@@ -195,7 +270,12 @@ export class Arena {
         );
       }
       try {
-        socket.send(frames.get(cell));
+        const frame=frames.get(cell);
+        // The serialized cell is shared. Attach private progress only after lookup.
+        if(this.game && account && kind==='human'){
+          const progress=JSON.stringify(this.game.snapshot(identity));
+          socket.send(frame.slice(0,-1)+',"progress":'+progress+'}');
+        }else socket.send(frame);
       } catch {
         /* close event handles cleanup */
       }

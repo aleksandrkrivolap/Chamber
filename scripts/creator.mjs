@@ -74,7 +74,7 @@ function serve() {
     } catch {return respond({},400);}
     if (!data) return respond({},400);
     if (req.url==='/status') {
-      return respond({protocol:2,busy,connected:!!data.deviceId && data.deviceId===deviceId() && loggedIn()});
+      return respond({protocol:2,sdk:3,busy,connected:!!data.deviceId && data.deviceId===deviceId() && loggedIn()});
     }
     if (busy) return respond({error:'Local Codex is busy. Try again shortly.'},409);
     busy=true;
@@ -94,6 +94,7 @@ function serve() {
       respond({},403);
     } catch (e) {
       console.error('Local Codex request failed:',req.url==='/generate'?'generation':'connection');
+      if(req.url==='/generate' && e.message?.startsWith('No game changes:'))return respond({error:e.message},422);
       respond({error:e.code==='ENOENT'?'Install the Codex CLI first.':'Check your local ChatGPT sign-in and retry.'},502);
     } finally {busy=false;}
   });
@@ -120,7 +121,7 @@ async function main() {
 async function generate(world,job) {
   if (!loggedIn()) throw Error('Run codex login with ChatGPT first.');
   const key = readFileSync(device,'utf8');
-  const task = await call('read',{world,job,protocol:2},key);
+  const task = await call('read',{world,job,protocol:2,sdk:3},key);
   if (!task.live?.manifest || typeof task.prompt !== 'string') throw Error('Invalid draft');
   console.log('Generating for',url.origin,world);
   if (task.room==='arena') {

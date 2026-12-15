@@ -1,5 +1,6 @@
 // Flat module names keep the workspace and browser import map unambiguous.
 import {worldSpec} from './world.js';
+import {serverSpec} from './game.js';
 export const maxProjectBytes = 512 * 1024;
 export const maxModules = 96;
 export const moduleName = /^[a-z][a-z0-9_-]{0,47}\.js$/;
@@ -7,9 +8,9 @@ export function validProject(files) {
   if (!files || typeof files !== 'object' || Array.isArray(files) ||
       !Object.hasOwn(files,'scene.js') || !Object.hasOwn(files,'release.js')) return false;
   const entries = Object.entries(files);
-  try {worldSpec(files)} catch {return false}
+  try {worldSpec(files);serverSpec(files)} catch {return false}
   return entries.length <= maxModules && entries.every(([name,source]) =>
-    (moduleName.test(name)||name==='world.json') && typeof source === 'string' && source.trim().length > 0) &&
+    (moduleName.test(name)||name==='world.json'||name==='server.json') && typeof source === 'string' && source.trim().length > 0) &&
     new TextEncoder().encode(JSON.stringify(files)).length <= maxProjectBytes;
 }
 

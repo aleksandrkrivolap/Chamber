@@ -526,12 +526,12 @@ const agentFilesToggleEl = document.querySelector<HTMLButtonElement>('#agent-fil
 const closeAgentFilesButtonEl = document.querySelector<HTMLButtonElement>('#close-agent-files-button');
 const newAgentFileButtonEl = document.querySelector<HTMLButtonElement>('#new-agent-file-button');
 const saveAgentFileButtonEl = document.querySelector<HTMLButtonElement>('#save-agent-file-button');
-const chatLogEl = document.querySelector<HTMLElement>('#chat-log');
-const chatFormEl = document.querySelector<HTMLFormElement>('#chat-form');
-const chatInputEl = document.querySelector<HTMLInputElement>('#chat-input');
-const chatPanelEl = document.querySelector<HTMLElement>('#chat-panel');
-const chatPanelHeaderEl = document.querySelector<HTMLElement>('#chat-panel-header');
-const chatToggleEl = document.querySelector<HTMLButtonElement>('#chat-toggle');
+const chatLogEl = hosted ? null : document.querySelector<HTMLElement>('#chat-log');
+const chatFormEl = hosted ? null : document.querySelector<HTMLFormElement>('#chat-form');
+const chatInputEl = hosted ? null : document.querySelector<HTMLInputElement>('#chat-input');
+const chatPanelEl = hosted ? null : document.querySelector<HTMLElement>('#chat-panel');
+const chatPanelHeaderEl = hosted ? null : document.querySelector<HTMLElement>('#chat-panel-header');
+const chatToggleEl = hosted ? null : document.querySelector<HTMLButtonElement>('#chat-toggle');
 const toolButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.tool-button'));
 const commandButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.command-key[data-command]'));
 const chatTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.chat-tab'));
@@ -872,6 +872,9 @@ window.addEventListener('pointercancel', stopDevTerminalDrag);
 window.addEventListener('pointercancel', stopDevTerminalResize);
 window.addEventListener('pagehide', () => flushPersistentMutations(true));
 window.addEventListener('pagehide', () => roomConnection?.close());
+if (hosted) window.addEventListener('room-chat-send', event => {
+  roomConnection?.chat((event as CustomEvent<string>).detail);
+});
 window.addEventListener('pageshow', event => {
   if (event.persisted) joinLocation(activeLocation);
 });

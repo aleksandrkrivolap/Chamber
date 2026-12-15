@@ -1,0 +1,91 @@
+import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
+import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
+import {z} from 'zod';
+import {homedir} from 'node:os';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {randomBytes} from 'node:crypto';
+import {project,fingerprint,hash} from './project.js';
+
+const [origin,root,scope='new']=process.argv.slice(2);
+if(!root||!['new','owned'].includes(scope)||new URL(origin).origin!==origin||
+   !/^https:\/\//.test(origin)&&!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))
+  throw Error('Usage: node server.js HTTPS_ORIGIN GAME_DIRECTORY [new|owned]');
+const server=new McpServer({name:'gnt-world',version:'0.1.0'});
+let token;
+async function call(action,data={}){
+  if(!token)throw Error('Run login and approve in the portal first');
+  const headers={'content-type':'application/json',origin,authorization:'Bearer '+token};
+  if(scope==='new'){
+    try{headers['x-gnt-creator']=readFileSync(join(homedir(),'.chamber-creator',hash(origin)),'utf8')}
+    catch{throw Error('Pair Creator on this computer first')}
+  }
+  const r=await fetch(origin+'/v1/creator/'+action,{method:'POST',headers,body:JSON.stringify(data),
+    signal:AbortSignal.timeout(25000),redirect:'error'});
+  const result=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(result.error||'Portal error '+r.status);
+  return result;
+}
+function tool(name,description,inputSchema,handler){
+  server.registerTool(name,{description,inputSchema},async args=>{
+    try{return {content:[{type:'text',text:JSON.stringify(await handler(args))}]}}
+    catch(e){return {isError:true,content:[{type:'text',text:e.message}]} }
+  });
+}
+const world=z.string().regex(/^[a-z0-9-]{1,64}$/),job=z.string().uuid(),base=z.number().int().nonnegative();
+const source={entry:z.string().default('scene.js'),width:z.number().positive().default(20),length:z.number().positive().default(30),
+  include:z.array(z.string()).max(96).default([])};
+const status=world=>call('status',{world});
+tool('login','Return a browser approval URL. User must verify the code. Scope is fixed at server start.',{},async()=>{
+  token??='mcp_'+randomBytes(32).toString('hex');
+  const digest=hash(token);
+  return {url:origin+'/mcp#digest='+digest+'&scope='+scope,code:digest.slice(0,10).toUpperCase(),scope};
+});
+tool('logout','Revoke this session.',{},async()=>{const result=await call('mcp-logout');token=null;return result});
+tool('worlds','Check login and list only worlds in this owner grant.',{},()=>call('mcp-list'));
+tool('create','Create an empty unlisted SDK world. Does not publish.',{name:z.string().min(1).max(100)},args=>call('mcp-create',args));
+tool('guide','Read the import contract before adapting local games.',{},async()=>({
+  browser:'Entry exports mount(canvas, network). No external requests. Optional network.sync(x,y) once per render returns nearby {id,x,y,label,kind,account} peers. Set width to max absolute x and length to positive course length. This maps positions, not scoring.',
+  native:'scene.js exports render(move,{canvas,control,action,watching}) returning (frame,self)=>void. Supply release.js; include server.json, world.json and any unreferenced files explicitly. Native engines need a browser port.',
+  pipeline:'inspect -> create -> stage(base, fingerprint) -> review -> release(base, job) -> directory. Existing draft? Read it first; never discard without user approval.'
+}));
+tool('inspect','Validate a local flat JS module graph without executing or uploading it. Review the exact file list.',source,async args=>{
+  const files=await project(root,args);
+  return {files:Object.keys(files),bytes:Buffer.byteLength(JSON.stringify(files)),fingerprint:fingerprint(files)};
+});
+tool('review','Get live history and pending draft, optionally read one source file.',{
+  world,file:z.string().optional(),draft:z.boolean().default(false)
+},async ({world,file,draft})=>{
+  const s=await status(world),files=(draft?s.draft:s.live)?.manifest?.project??{};
+  if(file&&!Object.hasOwn(files,file))throw Error('Not in project');
+  return {version:s.live.version,history:s.history,job:s.draft?.job,base:s.draft?.base,
+    files:Object.keys(files),fingerprint:fingerprint(files),source:file?files[file]:undefined};
+});
+tool('stage','Upload inspected project as a private draft. Never replaces an existing draft.',{
+  ...source,world,base,fingerprint:z.string().length(64),note:z.string().min(1).max(2000)
+},async args=>{
+  const {world,base,note}=args;
+  const files=await project(root,args);
+  if(fingerprint(files)!==args.fingerprint)throw Error('Local project changed. Inspect again.');
+  const s=await status(world);
+  if(s.live.version!==base||s.draft)throw Error('Stale version or pending draft. Review first.');
+  const {project:previous,...manifest}=s.live.manifest;
+  if(previous&&fingerprint(previous)===args.fingerprint)throw Error('No changes');
+  const removed=Object.keys(previous??{}).filter(k=>!(k in files));
+  if(removed.length)throw Error('Refusing to remove existing files. Include: '+removed.join(', '));
+  const {job}=await call('start',{world,base,prompt:note});
+  try{await call('submit',{world,job,manifest,project:files})}
+  catch(e){throw Error(e.message+'; review job '+job)}
+  return {world,job,base,files:Object.keys(files)};
+});
+tool('restore','Prepare a private draft from an earlier version.',{world,base,version:base},args=>call('restore',args));
+tool('discard','Discard only a specified draft with explicit confirmation.',{world,job,confirm:z.literal(true)},args=>call('discard',args));
+tool('release','Publish the specified reviewed draft to all connected players.',{world,base,job,confirm:z.literal(true)},async args=>{
+  const {world,base,job}=args,s=await status(world);
+  if(!s.draft?.manifest||s.draft.job!==job||s.live.version!==base||s.draft.base!==base)throw Error('Review the current draft first');
+  const result=await call('release',{world,job});
+  return {...result,url:origin+'/play?world='+world};
+});
+tool('directory','List or unlist a personal world. Entry still requires an invitation.',{world,listed:z.boolean()},args=>call('mcp-directory',args));
+tool('invite','Issue a one-use invitation link for a player.',{world},async args=>({url:origin+'/#invite='+(await call('mcp-invite',args)).ticket}));
+await server.connect(new StdioServerTransport());

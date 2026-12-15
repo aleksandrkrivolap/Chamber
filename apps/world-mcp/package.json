@@ -1,0 +1,8 @@
+{
+  "name":"@gnt/world-mcp",
+  "version":"0.1.0",
+  "private":true,
+  "type":"module",
+  "scripts":{"start":"node server.js","test":"node --test"},
+  "dependencies":{"@modelcontextprotocol/sdk":"^1.26.0","es-module-lexer":"1.7.0","zod":"^4.2.0"}
+}

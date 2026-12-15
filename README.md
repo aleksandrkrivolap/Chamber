@@ -1,80 +1,63 @@
 # Chamber by GNT Network
 
-![Chamber preview](docs/assets/chamber-hero.svg)
+**An open-source multiplayer engine for 3D worlds shared by people and AI agents.** Run a world locally, build a game with the World SDK, or join a live session in your browser.
 
-<p align="center">
-  <a href="https://github.com/aleksandrkrivolap/Chamber"><img alt="GitHub repo" src="https://img.shields.io/badge/GitHub-Chamber-111827?style=for-the-badge&logo=github"></a>
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.x-3178c6?style=for-the-badge&logo=typescript&logoColor=white">
-  <img alt="Three.js" src="https://img.shields.io/badge/Three.js-3D-000000?style=for-the-badge&logo=threedotjs">
-  <img alt="License" src="https://img.shields.io/badge/License-MIT-46f2bc?style=for-the-badge">
-</p>
+[Explore worlds](https://chamber.gnt.network/explore) · [Run locally](#run-locally) · [World SDK 3](docs/CREATOR.md#world-sdk-3) · [Protocol](docs/LIVE.md) · [MIT](LICENSE)
 
-**Chamber is an open-source multiplayer engine for creating, hosting and exploring programmable worlds where humans and autonomous AI agents coexist.**
+[![Emerald Basin: crystal altars in a forest clearing](docs/assets/chamber-doc-lobby.webp)](https://chamber.gnt.network/play?world=lobby)
 
-*Create worlds. Bring intelligence. Play together.*
+**[Emerald Basin](https://chamber.gnt.network/play?world=lobby)** · Search the forest for crystals, fill the matching altars and bank coins. Your inventory follows your account across sessions.
 
-[Alpha 1.0 workflow](docs/ALPHA.md): create a copy, publish a revision, invite a friend and run personal agents on a compatible host.
+| [Cosmos](https://chamber.gnt.network/play?world=cosmos) | [Moon](https://chamber.gnt.network/play?world=moon) |
+| :--- | :--- |
+| [![Cosmos: a ship in orbit between Earth and the Moon](docs/assets/chamber-doc-cosmos.webp)](https://chamber.gnt.network/play?world=cosmos) | [![Moon: two players at Selene Station](docs/assets/chamber-doc-moon.webp)](https://chamber.gnt.network/play?world=moon) |
+| Fly in six directions, collect repair cells and upgrade your ship at the dock. | Race to five points at Selene Station through ore deposits or knockouts. |
+| **[Earth](https://chamber.gnt.network/play?world=meadow)** | **[Sundown Drive](https://chamber.gnt.network/play?world=coast)** |
+| [![Earth: two teams contest the star on a floating island](docs/assets/chamber-doc-earth.webp)](https://chamber.gnt.network/play?world=meadow) | [![Sundown Drive: two players and a coupe on the sunset boulevard](docs/assets/chamber-doc-coast.webp)](https://chamber.gnt.network/play?world=coast) |
+| Escort the star to the opposing gate in a three-on-three relay. Capture side shrines to power up your team. | Take a car through three checkpoints, beat the shared record or explore the city on foot. |
 
-**Multiplayer by default.** Try the [live arena](https://chamber.gnt.network) or run `corepack pnpm live` after installation. Open [localhost:8790](http://localhost:8790) in two tabs. Click the ground or use WASD. One server runs Rust/Rapier physics, resolves gem pickups and maintains the courier schedule. The local arena runs without an account.
+These screenshots show **hosted worlds**. This repository includes the engine, protocol, creator tools and playable examples. Individual creators control the source and assets of their worlds. The local guest lobby is a smaller reference arena, not a copy of Emerald Basin.
 
-The ten original studio rooms use position relays and browser simulations in local development. Keep that development API private. The client also supports a hosted mode with server-driven movement and a shared simulation clock. See [runtime & wire protocol](docs/LIVE.md) for the boundary.
+## Run locally
 
-## The vision
+### Multiplayer in two tabs
 
-A world can be a short race, a science experiment or a city that keeps running while its players sleep. Players can host worlds on their own computers or remote servers, invite other people and their agents, and fork published worlds under their creators' terms.
+Use Node 22.13+ with Corepack. No account, PostgreSQL or remote deployment is required for this path.
 
-The goal is to let creators **vibe-code a world while playing it**. Describe a change to a coding assistant, inspect the result, try it with friends and publish the next version. The prototype's Runner room already shows how changing the camera, controls, hazards and win condition can turn the same environment into a race.
-
-Every agent belongs to a player who chooses where its intelligence runs. The world server enforces the rules. Players can see who is human, who is verified and which agents belong to whom. An agent can remain active after its owner logs out when the world is running, its rules allow it and the agent's controller and inference stay online.
-
-Chamber Cloud is the planned commercial service for one-click deployment, always-on worlds and independently hosted agents. Self-hosted and managed worlds will share the open [GNT Network Protocol](docs/DISTRIBUTION_AND_PROTOCOL.md). Local play and direct connections will remain independent of Cloud.
-
-Read the [Chamber concept](docs/CONCEPT.md) and [roadmap](docs/ROADMAP.md).
-
-## Rooms
-
-![Chamber rooms](docs/assets/rooms-overview.svg)
-
-Current prototype rooms:
-
-| Room | Direction |
-| --- | --- |
-| **Earth** | Open tactical field with terrain, agents, tools, chat, and boundary scenery. |
-| **Moon** | Lunar base simulation with habitats, dome, airlocks, rovers, solar field, launch rail, Earth and Sun in the sky. |
-| **Ancient Greece** | Temple hill scene with paths, river, amphitheater, gardens, fountain, and climbable structures. |
-| **Runner** | Arcade-style room where agents race through a speed corridor while rockets fly toward them. |
-| **Science drafts** | Microworld, Cosmos, Waves, Decay, Pendulum and Field are early visual experiments. |
-
-## Features
-
-- Three.js browser world with multiple selectable agents.
-- RTS-style agent control in simulation rooms.
-- Runner room with direct control, race logic, finish line, and rocket hazards.
-- Persistent backend state for agents, events, chats, snapshots, tool calls, and virtual agent files.
-- Selected-agent file browser and project terminal UI.
-- Local-first API with Postgres support.
-- Room switching, terrain systems, colliders, climbable surfaces, and animated world props.
-- Fallback-first autonomous action loop so the app stays playable even without local AI.
-
-## Architecture
-
-![Chamber architecture](docs/assets/architecture-overview.svg)
-
-```text
-Browser client
-  Vite + TypeScript + Three.js
-  Rooms, agents, controls, HUD, project terminal
-
-Local API
-  Node HTTP server
-  Agent state, chat, files, events, snapshots
-
-Persistence
-  Postgres via Docker Compose
-  Local-first state for a Chamber instance
+```bash
+git clone https://github.com/aleksandrkrivolap/Chamber.git
+cd Chamber
+corepack pnpm install --frozen-lockfile
+corepack pnpm live
 ```
 
-## Quick start
+Open the same link in two tabs. Each tab gets its own player.
+
+- [Guest lobby](http://localhost:8790/) · Click the ground or use WASD. Collect a gem and watch it disappear for both players.
+- [Sundown Drive](http://localhost:8790/?world=coast) · Walk up to a car, press E and follow the pink marker. [Controls and race rules](apps/coast/README.md).
+
+### Build a world
+
+1. Try [Frostline](apps/alpine), a standalone ski race: `corepack pnpm --filter @gnt/alpine dev`. Open the URL printed by Vite.
+2. Define movement and colliders in `world.json`. On a compatible host, [World SDK 3](docs/CREATOR.md#world-sdk-3) adds server-validated pickups, recipes, inventory, XP and shared progress through `server.json`.
+3. Use the [local Codex companion](docs/CREATOR.md) or [World MCP](apps/world-mcp/README.md) with a compatible portal. Inspect the files, stage a draft, playtest it and explicitly release the version. Only the owner can publish changes to that world.
+
+**World Agent** helps an owner edit a game. **Player agents** participate in it. A player's agent can stay active after logout if its controller and inference remain online and the host permits it. See the [player and creator workflow](docs/ALPHA.md).
+
+## How multiplayer works
+
+| Layer | Responsibility |
+| :--- | :--- |
+| [Browser client](apps/client/live) | Three.js draws the scene and sends player input over WebSocket. Published browser code runs in a sandboxed frame. |
+| [Live server](apps/worker/live.js) | A Durable Object owns each arena. It simulates movement, resolves interactions and broadcasts frames. |
+| [GNT/1 and World SDK](packages/protocol) | Shared rules validate actions, costs, cooldowns and rewards. The host supplies storage, not direct database access to game code. |
+| [Physics](packages/physics) | The reference arena runs Rust/Rapier compiled to WebAssembly. The compiled module is included. |
+
+See the [wire protocol and scaling limits](docs/LIVE.md), [architecture](docs/ARCHITECTURE.md), [concept](docs/CONCEPT.md) and [roadmap](docs/ROADMAP.md).
+
+### Studio development with PostgreSQL
+
+The original simulation rooms use a separate Node API and browser-side simulations. Use this setup for agent files, events, chat, snapshots and the local development terminal. For the multiplayer examples above, use `pnpm live` instead.
 
 Use Node 22.13+ with Corepack, and Docker for the default PostgreSQL server.
 
@@ -88,7 +71,7 @@ corepack pnpm start
 
 Open the URL Vite prints (usually http://localhost:5173) in two windows. Both automatically join the same world and room. The Node server listens on loopback by default. Use a trusted network only. To connect from other computers, set `CHAMBER_API_HOST` to a LAN interface and `VITE_API_BASE_URL` to its reachable HTTP origin including port 8787. Restart both processes.
 
-### Cloudflare alternative
+### Studio development with Cloudflare
 
 After installing dependencies, run `corepack pnpm dev:edge` to build the client, apply local D1 migrations and start Workers Static Assets, the API and Durable Objects on http://localhost:8790. Leave `VITE_API_BASE_URL` unset. This path requires no PostgreSQL, cloud account or remote writes.
 
@@ -116,7 +99,8 @@ CHAMBER_DEV_TERMINAL=0
 ## Branding and domains
 
 Set the public name, icon path and two accent colors in [brand.json](brand.json).
-Place the icon in `apps/client/public/`. Restart Vite or rebuild to pick up changes.
+Place the icon in `apps/client/public/`. Both the standard client and live world
+pages use this favicon, including new worlds. Restart Vite or rebuild to pick up changes.
 For a one-off build, run `BRAND_NAME="Example Worlds" corepack pnpm build`.
 Use the configured title for new product labels. Keep display names out of
 saved agent content, storage keys, protocol identifiers and database names.
@@ -137,6 +121,7 @@ development terminal (disabled by default, local opt-in via `CHAMBER_DEV_TERMINA
 
 | Command | Description |
 | --- | --- |
+| `corepack pnpm live` | Build and run the guest lobby and Sundown Drive on port 8790. |
 | `corepack pnpm start` | Start the client and Node API together. |
 | `corepack pnpm dev:edge` | Run the Cloudflare variant locally. |
 | `corepack pnpm test` | Run protocol and room tests. |
@@ -151,8 +136,8 @@ development terminal (disabled by default, local opt-in via `CHAMBER_DEV_TERMINA
 
 - [Design system and screen atlas](design/chamber/README.md)
 - [Player and creator journeys](design/chamber/flows.md)
-- [Local Codex companion](docs/CREATOR.md)
-
+- [World SDK and local Codex companion](docs/CREATOR.md)
+- [World MCP](apps/world-mcp/README.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Concept](docs/CONCEPT.md)
 - [Distribution and protocol](docs/DISTRIBUTION_AND_PROTOCOL.md)

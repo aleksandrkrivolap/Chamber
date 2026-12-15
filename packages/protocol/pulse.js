@@ -1,0 +1,166 @@
+// SDK 3 opt-in arcade match. Body IDs are transient; only earned XP is durable.
+const goal=5;
+const spawn=()=>({hp:100,score:0,returnAt:0,shield:0,next:0,kit:0,ammo:0});
+// Pickups are contested, transient match state. Older clients keep standard Pulse.
+const kits=[
+  {range:22,delay:470,damage:25,ammo:0},
+  {range:14,delay:155,damage:14,ammo:22},
+  {range:24,delay:920,damage:62,ammo:5}
+];
+const pads=[[1,5,1],[2,-5,-1],[1,-12,8],[2,12,2],[2,1,-15],[1,2,13]];
+export class PulseMatch {
+  constructor(arena){
+    this.arena=arena;
+    this.units=new Map();
+    this.events=[];
+    this.round=1;
+    this.serial=0;
+    this.restore=pads.map(()=>0);
+  }
+  remove(id){
+    this.units.delete(id);
+    if(!this.units.size || (this.units.size===1 && this.units.has(0))){
+      this.units.clear();
+      this.restore.fill(0);
+      this.result=null;
+      this.events=[];
+    }
+  }
+  down(id){return this.units.get(id)?.hp===0}
+  loaded(id,now,armory=false){
+    const u=this.units.get(id);
+    if(u&&armory)u.armory=true;
+    if(!u||u.loaded)return;
+    u.loaded=true;
+    if(!u.active)u.shield=now+2100;
+  }
+  ready(id,now){
+    const u=this.units.get(id);
+    if(!u || u.active)return;
+    u.active=true;
+    u.shield=now+1600;
+    if(this.units.has(0))this.units.get(0).next=now+4000;
+  }
+  position(id){
+    const sim=this.arena.sim;
+    return id===0 ? sim.courier() : [sim.coord(id,0),sim.coord(id,1)];
+  }
+  point(id,now){
+    const unit=this.units.get(id);
+    if(!unit || this.result || !unit.hp)return;
+    if(++unit.score===goal){
+      this.result={winner:id,until:now+4200};
+      if(id)this.arena.game.apply(this.arena.players.get(id).identity,{xp:50},null,now);
+    }
+  }
+  select(id,requested,now){
+    const [x,z]=this.position(id);
+    const range=kits[this.units.get(id).kit].range;
+    const candidates=[];
+    for(const [other,u] of this.units){
+      if(other===id || !u.hp || !(u.active || (id && u.loaded)) || u.shield>now ||
+        (Number.isFinite(requested)&&requested!==other))continue;
+      const [a,b]=this.position(other);
+      const d=(x-a)**2+(z-b)**2;
+      if(d<range*range)candidates.push({other,d});
+    }
+    candidates.sort((a,b)=>a.d-b.d);
+    let wall;
+    for(const {other} of candidates){
+      const sim=this.arena.sim;
+      if(!sim.obstruction){
+        if(sim.clear(id,other))return {target:other};
+        continue;
+      }
+      const point=sim.obstruction(id,other);
+      if(point===null)return {target:other};
+      if(!wall&&point)wall=point;
+    }
+    return {wall};
+  }
+  fire(id,requested,now){
+    this.ready(id,now);
+    const unit=this.units.get(id);
+    if(!unit?.hp || this.result || unit.next>now)return;
+    const {target,wall}=this.select(id,requested,now);
+    unit.lock=target;
+    if(target===undefined&&(!wall||!id))return;
+    const kit=unit.kit,stats=kits[kit];
+    unit.next=now+(id?stats.delay:2200);
+    if(kit&&!--unit.ammo){unit.kit=0;unit.scan=0}
+    if(target===undefined){
+      this.events.push({seq:++this.serial,from:id,wall,kit,at:now});
+      return;
+    }
+    unit.shield=0;
+    const victim=this.units.get(target);
+    victim.hp=Math.max(0,victim.hp-(id?stats.damage:10));
+    if(!victim.hp){
+      victim.returnAt=now+3000;
+      if(target)this.arena.sim.run(target,{x:0,z:0,fast:false,jump:false});
+      this.point(id,now);
+    }
+    this.events.push({seq:++this.serial,from:id,to:target,hp:victim.hp,kit,at:now});
+  }
+  step(now){
+    const a=this.arena;
+    if(!a.sim.clear)return;
+    this.events=this.events.filter(e=>e.at>now-350);
+    if(this.result && now>=this.result.until){
+      this.round++;
+      this.restore.fill(0);
+      this.result=null;
+      for(const u of this.units.values())Object.assign(u,spawn(),{shield:now+2400});
+    }
+    for(const p of a.players.values()){
+      if(p.account && p.kind==='human' && !this.units.has(p.id))
+        this.units.set(p.id,{...spawn(),shield:now+2000});
+    }
+    // The orbiting courier is a practice rival only while playing solo.
+    if(a.players.size===1 && a.sim.courier()){
+      if(!this.units.has(0))this.units.set(0,{...spawn(),active:true,next:now+8000});
+    }else this.units.delete(0);
+    for(const [id,u] of this.units){
+      if(u.armory&&u.active&&u.hp&&!this.result&&a.sim.pose(id)[0]<1){
+        const [x,z]=this.position(id);
+        for(let i=0;i<pads.length;i++){
+          const [kit,px,pz]=pads[i];
+          if(this.restore[i]>now||(px-x)**2+(pz-z)**2>1.6**2)continue;
+          if(u.kit===kit&&u.ammo===kits[kit].ammo)continue;
+          this.restore[i]=now+14500;
+          u.kit=kit;u.ammo=kits[kit].ammo;u.scan=0;
+          break;
+        }
+      }
+      // Stagger cosmetic lock updates. Never reuse this cache to award a hit.
+      if(!u.hp||this.result)u.lock=undefined;
+      else if(!u.scan || now>=u.scan){
+        u.lock=this.select(id,NaN,now).target;
+        u.scan=now+125+id%4*13;
+      }
+      if(!u.hp && now>=u.returnAt){
+        Object.assign(u,{hp:100,kit:0,ammo:0,shield:now+2600,next:now+500,returnAt:0});
+        if(id){
+          a.sim.remove(id);
+          const angle=(id+this.serial)*2.4;
+          a.sim.spawn(id,Math.sin(angle)*8,5+Math.cos(angle)*6);
+        }
+      }
+    }
+    if(this.units.has(0))this.fire(0,NaN,now);
+  }
+  snapshot(players,now){
+    const visible=new Set(players.map(p=>p[0]));
+    visible.add(0);
+    const units={},locks={};
+    for(const [id,u] of this.units){
+      if(visible.has(id))units[id]=[u.hp,u.score,Math.max(0,u.returnAt-now),Math.max(0,u.shield-now),u.kit,u.ammo];
+      if(visible.has(id)&&visible.has(u.lock)&&this.units.get(u.lock)?.hp)locks[id]=u.lock;
+    }
+    const shots=this.events.filter(e=>visible.has(e.from)&&visible.has(e.to))
+      .map(e=>[e.seq,e.from,e.to,e.hp,e.kit]);
+    const impacts=this.events.filter(e=>e.wall&&visible.has(e.from)).map(e=>[e.seq,e.from,...e.wall,e.kit]);
+    const drops=pads.map(([kit,x,z],i)=>[kit,x,z,Math.max(0,this.restore[i]-now)]);
+    return {units,shots,locks,impacts,drops,round:this.round,goal,winner:this.result?.winner};
+  }
+}

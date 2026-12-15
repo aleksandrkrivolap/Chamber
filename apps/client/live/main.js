@@ -170,12 +170,22 @@ async function start() {
       : {type:'move',seq:++seq,x,z}));
   };
   let base;
-  const update = environmentPlayer(world,move,(msg,id)=>{
+  const coast=current.mode==='coast'||current.room==='coast';
+  if(coast){
+    document.body.classList.add('coast-loading');
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  }
+  const update = coast
+    ? (await import('../../coast/client.js')).play((input)=>move(0,0,input))
+    : environmentPlayer(world,move,(msg,id)=>{
     base??=render((x,z)=>{
       if (!document.body.classList.contains('custom-game')) move(x,z);
     });
     base(msg,id);
   },toast);
+  window.addEventListener('room-chat-send',({detail})=>{
+    if(ws?.readyState===1)ws.send(JSON.stringify({type:'chat',text:detail}));
+  });
   function connect() {
     ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/v1/live/' + world);
     ws.onclose = () => {
@@ -185,6 +195,10 @@ async function start() {
     };
     ws.onmessage = (e) => {
       const msg = JSON.parse(e.data);
+      if(msg.type==='room-chat'){
+        window.dispatchEvent(new CustomEvent('room-chat',{detail:msg}));
+        return;
+      }
       update(msg, (id = msg.id ?? id));
       if (msg.type === 'welcome') return;
       if (msg.roster) window.dispatchEvent(new CustomEvent('room-roster', { detail: { players: msg.roster, self:id } }));

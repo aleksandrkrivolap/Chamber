@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Arena, HZ } from '@gnt/protocol/arena';
 import physics from '@gnt/protocol/arena.wasm';
+import { Coast } from '../coast/runtime.js';
 
 export default {
   async fetch(request, env) {
@@ -15,7 +16,10 @@ export default {
         return new Response(null, { status: 404 });
       if (!env.REGISTRY)
         return url.pathname === '/v1/session'
-          ? Response.json({ account: false, worlds: [{ id: 'lobby', name: 'Emerald Basin' }] })
+          ? Response.json({ account: false, worlds: [
+              { id: 'lobby', name: 'Emerald Basin' },
+              { id: 'coast', name: 'Sundown Drive', mode: 'coast' },
+            ] })
           : new Response(null, { status: 403 });
       if (request.method === 'POST' && Number(request.headers.get('content-length') ?? Infinity) > 16384)
         return new Response(null, { status: 413 });
@@ -32,10 +36,11 @@ export default {
       );
       if (!check.ok) return check;
       ({ account, owner, participant = '' } = await check.json());
-    } else if (match[1] !== 'lobby') return new Response(null, { status: 403 });
+    } else if (!['lobby','coast'].includes(match[1])) return new Response(null, { status: 403 });
     const stub = env.WORLDS.get(env.WORLDS.idFromName(match[1] + '/arena'));
     return stub.fetch(url, {
-      headers: { Upgrade: 'websocket', account: String(account), owner: String(owner), participant },
+      headers: { Upgrade: 'websocket', account: String(account), owner: String(owner), participant,
+        mode: !env.REGISTRY && match[1] === 'coast' ? 'coast' : 'arena' },
     });
   },
 };
@@ -44,7 +49,8 @@ export class World extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
-      this.arena = new Arena(physics, await ctx.storage.get('world'));
+      const saved = await ctx.storage.get('world');
+      this.arena = saved?.mode==='coast' ? new Coast(saved) : new Arena(physics, saved);
     });
   }
   async checkpoint() {
@@ -58,6 +64,8 @@ export class World extends DurableObject {
     await this.checkpoint();
   }
   fetch(request) {
+    if ((request.headers.get('mode') === 'coast'||request.headers.get('room')==='coast') && !(this.arena instanceof Coast))
+      this.arena = new Coast();
     const owner = request.headers.get('owner') === 'true';
     const pair = new WebSocketPair();
     const socket = pair[1];
@@ -71,9 +79,11 @@ export class World extends DurableObject {
       return new Response(null, { status: 503 });
     }
     let closed = false;
+    const roomChat = this.chat?.join(socket,request);
     const leave = () => {
       if (closed) return;
       closed = true;
+      roomChat?.leave();
       this.arena.leave(id);
       if (!this.arena.players.size) {
         clearInterval(this.timer);
@@ -86,7 +96,8 @@ export class World extends DurableObject {
     let changed = 0;
     socket.addEventListener('message', (e) => {
       if (closed) return;
-      if (owner && (e.data === 'pause' || e.data === 'resume') && Date.now() - changed >= 2000) {
+      if (roomChat?.receive(e.data)) return;
+      if (owner && this.arena.setActive && (e.data === 'pause' || e.data === 'resume') && Date.now() - changed >= 2000) {
         changed = Date.now();
         this.arena.setActive(e.data === 'resume', changed);
         this.ctx.waitUntil(this.checkpoint());

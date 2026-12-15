@@ -42,7 +42,58 @@ Hosts supporting the nature catalog provide globalThis.assets.texture, geometry
 and material when assets is "nature". No external downloads from game code.
 The sandbox receives only the published browser game; owners alone receive
 authoring files, draft prompts and version history. Never put secrets in game files.
-Studio rooms outside the arena still support only [settings](../packages/protocol/manifest.js).
+Hosts with the lunar catalog support dust, dust-n and earth textures.
+Legacy rooms without an environment project support only [settings](../packages/protocol/manifest.js).
+
+## World SDK 3
+
+Keep the SDK 2 physics file. Add an independent, private `server.json` to the
+owner project. This is a bounded rules engine, not a general-purpose backend.
+
+```json
+{
+  "sdk": 3,
+  "harvest": {"give":{"ore":1},"xp":2},
+  "actions": {
+    "forge":{"cost":{"ore":2},"give":{"cell":1},"xp":5,"shared":{"power":1}},
+    "unlock":{"requiresShared":{"power":3},"near":[2,0,3],"once":true,"give":{"key":1}}
+  }
+}
+```
+
+Only a server-observed pickup triggers harvest. From `render(move,{action})`,
+call `action('forge')` to request a recipe. Show results from `msg.progress`:
+inventory, xp and completed are private to the player, shared is world-wide.
+Handle missing progress (spectator, older world). Never send item quantities,
+player IDs or coordinates with an action. The server checks input sequence,
+release, distance, resources, requirements and cooldown (default 1000 ms).
+For different types of collectibles, harvest may be an array of 1 to 24 rewards.
+The host chooses the reward using the stable pickup slot modulo array length.
+Match the visual to the slot in each gem tuple, not its position in the frame.
+Optional `sites` is a flat list of 24, 48, ... up to 192 [x,z] pairs within
++/-47, one point per slot per bank. The server selects a bank per slot at
+respawn; render the resulting frame coordinates. Set `pickupSeconds` to an
+integer from 1 to 300 to override the physics profile's default respawn.
+An action can consume team counters with `spendShared` and cap resulting
+counters with `limitShared`. The entire action fails if any limit is exceeded.
+See [validation and semantics](../packages/protocol/game.js) for all limits.
+
+For physical interactions, add an ordered `"automatic":["forge"]` list and
+put `"near":[2,0,1.8]` on the recipe. Automatic recipes require a nonempty
+`cost` or `spendShared`. Only the simulation can trigger them. It checks in
+order, applies the first eligible recipe and waits at least 500 ms before
+another automatic exchange for that participant. Put bulk trades first.
+With `"agents":true`, authorized game agents get their own inventories and
+can visit these stations. Controllers see eligible destinations, not rules
+or human inventories. This is independent of World Agent editing rights.
+
+A host binds a Game instance to one world and a synchronous load/commit
+adapter. Commit the player, any shared changes and pickup checkpoint together.
+Multiple tabs have separate bodies but the same authenticated participant key.
+Previews use disposable in-memory storage. Publishing changes rules, not saves;
+keep existing item identifiers stable. Do not ship server.json in a player
+build or a non-owner clone. No database credentials or arbitrary queries are
+part of this contract.
 
 ## Failure handling
 If CLI generation fails, retry the pending command or discard the draft. A later submission cannot replace a completed review. If the version changed, reload before editing. A saved release that could not notify a live room can be picked up on the next connection. A restored version never moves participants back in time.
