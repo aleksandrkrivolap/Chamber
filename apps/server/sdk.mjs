@@ -9,6 +9,8 @@ import {worldSpec} from '../../packages/protocol/world.js';
 import {runtimeRelease} from '../../packages/protocol/project.js';
 import {motor} from './motor.mjs';
 import {owners} from './owner.mjs';
+import {rooms as scenes} from '../../packages/protocol/index.js';
+import {joinStudio,studioInput,studioTick} from '../../packages/protocol/studio.js';
 
 const [data,origin]=process.argv.slice(2);
 const wasm=new WebAssembly.Module(readFileSync(new URL('../../packages/protocol/arena.wasm',import.meta.url)));
@@ -35,6 +37,35 @@ function open(id,live){
  const set=db.prepare('INSERT OR REPLACE INTO state VALUES(?,?)');
  const load=k=>JSON.parse(get.get(k)?.v??'null');
  const put=(k,v)=>set.run(k,JSON.stringify(v));
+ if(scenes.includes(id)){
+   const epoch=load('epoch')??Date.now();
+   put('epoch',epoch);
+   const players=new Map();
+   let last=Date.now(),saved=last,next=last+50;
+   const save=p=>{if(id!=='runner')put(p.key,{x:p.x,z:p.z})};
+   const arena={players,
+     join(socket,_,{identity,label}){
+       return joinStudio(players,id,identity,label,socket,load)?.id;
+     },
+     leave(body){
+       const p=players.get(body);
+       players.delete(body);
+       if(![...players.values()].some(other=>other.key===p.key))save(p);
+     },
+     input(body,raw){studioInput(players.get(body),id,raw,Date.now())}
+   };
+   return {arena,step(){
+     const now=Date.now();
+     if(now<next)return;
+     next=Math.max(next+50,now+1);
+     const checkpoint=now-saved>=15000;
+     studioTick(players,id,(now-epoch)/1000,Math.min(.08,(now-last)/1000),null,(_,result)=>{
+       if(result==='finish')put('finishes',(load('finishes')??0)+1);
+     },checkpoint?save:undefined);
+     if(checkpoint)saved=now;
+     last=now;
+   },close(){for(const p of players.values())save(p);db.close()}};
+ }
  const store={load,commit(k,p,shared,state){
    db.exec('BEGIN');
    try{
@@ -104,8 +135,9 @@ for await(const line of createInterface({input:process.stdin})){
      continue;
    }
    const {world,session}=JSON.parse(m.meta);
-   if(world!=='coast'&&!catalog.admit(world,session)){send(m.join);continue}
-   if(!rooms.has(world))rooms.set(world,open(world,world==='coast'?null:catalog.read(world)));
+   const builtin=world==='coast'||scenes.includes(world);
+   if(!builtin&&!catalog.admit(world,session)){send(m.join);continue}
+   if(!rooms.has(world))rooms.set(world,open(world,builtin?null:catalog.read(world)));
    const room=rooms.get(world);
    const socket={readyState:1,send(text){if(!blocked||!sessions.has(m.join))blocked=!send(m.join,text)}};
    const id=room.arena.join(socket,world!=='coast',{identity:session||undefined,label:'Guest'+m.join});

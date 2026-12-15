@@ -10,6 +10,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
+import {rooms} from '../../packages/protocol/index.js';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 const folder=mkdtempSync(join(tmpdir(),'chamber-e2e-'));
@@ -65,6 +66,23 @@ try{
  coast.send({type:'run',x:0,z:0,yaw:0,buttons:4});
  await coast.until(f=>f.coast?.cars.some(c=>c[11]?.[0]==='enter'));
  console.log('Native lobby movement, origin isolation and Coast OK');
+ const guest=await visit();
+ const discovery=await fetch(origin+'/.well-known/gnt');
+ assert.equal(discovery.headers.get('access-control-allow-origin'),'*');
+ assert.equal((await fetch(origin+'/v1/session')).headers.get('access-control-allow-origin'),null);
+ assert.deepEqual((await discovery.json()).worlds,['lobby','coast',...rooms]);
+ for(const scene of rooms){
+   const first=await play(scene,guest), second=await play(scene,guest);
+   const {id}=await first.until(f=>f.type==='welcome');
+   const {id:other}=await second.until(f=>f.type==='welcome');
+   assert.notEqual(id,other);
+   const body=f=>f.players?.find(p=>p.id===id);
+   const initial=await second.until(f=>f.players?.length===2);
+   assert.ok(!JSON.stringify(initial).includes('"key"'));
+   first.send({type:'position',x:8,z:scene==='runner'?78:6});
+   await second.until(f=>body(f)?.x>body(initial).x+.1);
+ }
+ console.log('All Studio scenes: separate bodies for same session, remote movement OK');
  const m=await connect('new');
  assert.equal((await m('login')).authenticated,true);
  const {id:world}=await m('create',{name:'Test'});
@@ -99,6 +117,7 @@ try{
    assert.equal(result.synced,true);
  }
  await publish(0);
+ assert.equal((await fetch(origin+'/v1/resolve/'+world)).status,404);
  const p=await play(world,cookies[0]), q=await play(world,cookies[1]);
  await p.until(f=>f.count===2);
  p.send({type:'action',name:'award',version:1});

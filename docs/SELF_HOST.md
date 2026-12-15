@@ -10,7 +10,7 @@ If relocating a built binary, set CHAMBER_SERVER_DIR to the absolute apps/server
 | --- | --- |
 | Rust / Axum | HTTP, static game client, origin checks, WebSocket upgrades, limits and routing |
 | Native lobby | One Rapier thread, 30 Hz ticks, 10 Hz cell snapshots, server-authoritative pickup, 128 sockets |
-| Node SDK process | Bounded private pipe, shared SDK rules, host-owned Rapier 3D and city simulation. No user module execution on the server. |
+| Node SDK process | Bounded private pipe, shared SDK rules, host-owned Rapier 3D, city and ten Studio simulations. No user module execution on the server. |
 | SQLite | Native lobby checkpoint, catalog with grants to browser sessions, separate progress files per SDK world |
 | Client | Three.js; custom releases run in an opaque iframe. Only the player build is sent; server.json stays on the host. |
 
@@ -18,6 +18,11 @@ If relocating a built binary, set CHAMBER_SERVER_DIR to the absolute apps/server
 
 - Open http://127.0.0.1:8800/ and http://127.0.0.1:8800/?world=coast.
   The built-ins accept guests; custom worlds require invitations. Use the exact origin.
+  Studio scenes are available in the world picker: meadow, moon, greece, runner,
+  microworld, cosmos, waves, decay, pendulum and field. These are the original
+  public simulations, not copies of private SDK games with similar names.
+  Each tab has its own body. Studio stores the last remaining body's position
+  per session on disconnect, except in Runner which always starts a fresh race.
 - Build with `corepack pnpm build:live` and
   `cargo build --release --locked --manifest-path apps/server/Cargo.toml`.
   Run `node apps/server/e2e.mjs` for an isolated two-client run and restart.
@@ -44,7 +49,7 @@ CHAMBER_OWNER_FILE="$PWD/.chamber/owner.json" node apps/world-mcp/server.js http
 
 1. Configure the same command and environment in your MCP client. Call login,
    worlds and create. Use owned instead of new to revisit an existing world.
-   The built-in lobby and Coast cannot be edited by MCP.
+   Built-in scenes cannot be edited by MCP.
 2. For the alpine example, inspect entry=race.js, length=404, width=20.
    Stage the returned fingerprint with the same settings, world, base=0 and
    a note. Review the draft and release with the exact job and confirm=true.

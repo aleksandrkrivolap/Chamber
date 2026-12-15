@@ -104,6 +104,11 @@ async fn api(
     response
         .headers_mut()
         .insert("cache-control", "no-store".parse().unwrap());
+    if path == "/.well-known/gnt" || path.starts_with("/v1/resolve/") {
+        response
+            .headers_mut()
+            .insert("access-control-allow-origin", "*".parse().unwrap());
+    }
     if path == "/v1/session" && cookie.is_none() {
         let key = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
         let secure = if s.origin.starts_with("https:") {
@@ -239,6 +244,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             ServeFile::new(root.join("../client/node_modules/three/build/three.module.min.js")),
         )
         .route_service("/play", ServeFile::new(dist.join("index.html")))
+        .route_service(
+            "/models/AgentPrefab01.glb",
+            ServeFile::new(root.join("../client/public/models/AgentPrefab01.glb")),
+        )
         .fallback_service(ServeDir::new(dist))
         .layer(DefaultBodyLimit::max(600 * 1024))
         .with_state(state);

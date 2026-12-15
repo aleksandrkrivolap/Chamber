@@ -7,12 +7,14 @@ import {validProject} from '../../packages/protocol/project.js';
 import {validManifest,defaults} from '../../packages/protocol/manifest.js';
 import {worldSpec} from '../../packages/protocol/world.js';
 import {serverSpec} from '../../packages/protocol/game.js';
+import {rooms} from '../../packages/protocol/index.js';
 const sha=str=>createHash('sha256').update(str).digest('hex');
 const random=()=>randomBytes(32).toString('hex');
 const bad=(status=403,error='Access denied')=>({status,body:{error}});
 const ok=body=>({body});
 const hour=3600000;
 const basic=[{id:'lobby',name:'Emerald Basin'},{id:'coast',name:'Sundown Drive',mode:'coast'}];
+for(const id of rooms)basic.push({id,name:id[0].toUpperCase()+id.slice(1),mode:id,studio:true});
 
 export function owners(data,origin,update){
  const file=join(data,'owner.json');
@@ -40,7 +42,7 @@ export function owners(data,origin,update){
  const listed=()=>basic.concat(db.prepare('SELECT id,name FROM worlds WHERE listed=1 ORDER BY id').all());
  async function handle({path,body:b={},auth,session,world,device}){
    const now=Date.now();
-   if(path==='admit')return ok(admit(world,session));
+   if(path==='admit')return ok(rooms.includes(world)||admit(world,session));
    if(path==='/v1/session')return ok({account:false,selfHosted:true,worlds:basic.concat(session?db.prepare('SELECT id,name FROM worlds JOIN access ON id=world WHERE session=?').all(session):[])});
    if(path==='/.well-known/gnt')return ok({protocol:'gnt/1',origin,resolve:'/v1/resolve/{world}',worlds:listed().map(w=>w.id)});
    if(path.startsWith('/v1/resolve/')){
@@ -63,7 +65,7 @@ export function owners(data,origin,update){
    }
    const action=path.slice('/v1/creator/'.length);
    if(action==='local-login'){
-     if(auth!==credential||!['new','owned'].includes(b.scope)||!/^[a-f0-9]{64}$/.test(b.digest))return bad();
+     if(auth!==credential||!['new','owned'].includes(b.scope)||typeof b.digest!=='string'||!/^[a-f0-9]{64}$/.test(b.digest))return bad();
      for(const [k,g] of grants)if(g.expires<=now)grants.delete(k);
      if(grants.size>=256||grants.has(b.digest))return bad(409);
      grants.set(b.digest,{scope:b.scope,expires:now+hour,id:b.scope==='new'?randomUUID():null});

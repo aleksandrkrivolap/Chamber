@@ -567,7 +567,9 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
+// Limit fill rate on large high-DPI displays, especially with several tabs.
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6, hosted
+  ? Math.sqrt(2_500_000 / (window.innerWidth * window.innerHeight)) : 1.6));
 renderer.setSize(window.innerWidth, window.innerHeight, !hosted);
 renderer.shadowMap.enabled = !hosted || (!getSimulationRoomConfig(hostedScene!) && window.innerWidth >= 768);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1672,7 +1674,8 @@ function receiveFrame(frame: StudioFrame, self: string) {
   const status = document.getElementById('status');
   if (status && status.textContent !== 'Live') status.textContent = 'Live';
   const count = document.getElementById('online');
-  if (count) count.textContent = frame.players.length + ' online';
+  const presence = frame.players.length + ' online';
+  if (count && count.textContent !== presence) count.textContent = presence;
 }
 
 function joinLocation(location: LocationId) {

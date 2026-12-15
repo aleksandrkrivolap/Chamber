@@ -33,6 +33,9 @@ body {
   background: #112324;
   overflow: hidden;
 }
+#race:empty { display:none }
+#race { opacity:0; pointer-events:none }
+#game,
 #scene,
 #labels {
   position: fixed;

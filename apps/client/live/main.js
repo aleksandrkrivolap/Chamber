@@ -137,7 +137,18 @@ async function start() {
     $('world').add(new Option('Access required', '', false, true));
     $('status').textContent = 'Private';
     $('clone').hidden = true;
-    return toast('Sign in with the invited Google account');
+    return toast(session.selfHosted ? 'Open a new invitation from the host' : 'Sign in with the invited Google account');
+  }
+  if (session.selfHosted && current.studio) {
+    document.body.dataset.scene = world;
+    document.body.dataset.id = world;
+    $('scene').id = 'game';
+    $('players').parentElement.id = 'online';
+    for (const id of ['gems','age','deliveries']) $(id).parentElement.remove();
+    const race = document.createElement('output');
+    race.id = 'race';
+    document.body.append(race);
+    return import('../src/main.ts');
   }
   let ws,
     seq = 0,
