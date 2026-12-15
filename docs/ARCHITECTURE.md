@@ -12,7 +12,17 @@ Chamber uses pnpm workspaces and Turborepo. Multiplayer is on by default. The li
 | `packages/protocol` | Room paths, supported mutations and validation of live messages |
 | `packages/storage` | PostgreSQL and D1 adapters, starter files and PostgreSQL schema |
 
-## Studio storage boundaries
+## Independent host
+
+The Rust process owns admission and transport. It runs the reference lobby
+on a dedicated simulation thread and delegates SDK, Studio and Coast rooms
+to a local Node child over a bounded pipe. Studio shares its movement and
+snapshot code with the Worker adapter. Each active room has one writer;
+separate SQLite files isolate progress but do not isolate CPU or failures
+inside the shared child. Restart the host if the child exits. This is a
+single-operator deployment, not multi-tenant process isolation.
+
+## Studio storage boundaries (development API)
 
 One self-hosted Node instance uses one PostgreSQL database for its world. The additive migration tags previous history as `meadow`. The Worker scopes queries to its configured `WORLD_ID`. Several worlds can use a D1 database with distinct IDs. Agents and their files belong to the world in this prototype. History belongs to a room. Concurrent clients still share the prototype agent roster and can overwrite its state. Only use trusted test data.
 

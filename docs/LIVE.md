@@ -2,6 +2,9 @@
 
 ## Run
 
+For the independent **Rust + Node** host without Wrangler, start with
+[Self-hosting](SELF_HOST.md). The Worker commands below are an alternative.
+
 Use Node 22.13+ and Corepack. Run `corepack pnpm install --frozen-lockfile`, then `corepack pnpm live`. The local Worker emulator serves the game on http://localhost:8790 with persistent local Durable Object storage. The [guest lobby](http://localhost:8790/) and [Sundown Drive](http://localhost:8790/?world=coast) are available without a registry binding. The Studio and Postgres development server remain separate, and are not part of this deployment.
 
 The Wasm module is checked in to keep the game runnable without a Rust toolchain. To rebuild with rustup:
@@ -21,7 +24,19 @@ corepack pnpm build:live
 3. Connect to /v1/live/{world} on that origin over WebSocket. The welcome message assigns a transient player ID, obstacle layout and tick rate. Send JSON like `{"type":"move","seq":1,"x":2,"z":-3}`. Sequence numbers increase per connection. The server clamps speed and resolves collisions; the client cannot set positions. Owner-only text commands pause and resume control the scripted courier.
 4. In the reference lobby, frames at 10 Hz include world age, counter totals, ready gems, courier position and nearby [id,x,z,account,kind,label] rows. The last two fields are optional for older hosts. The account flag is boolean, not an identifier. The server assigns human or agent and a display label. Each snapshot replaces visibility. Rendering interpolates positions. Reconnecting gets a fresh body. See [Alpha 1.0](ALPHA.md) for the controller contract.
 
-## Scaling boundary
+## Studio frames
+
+The independent host also lists ten public Studio scenes. Use the session's
+`studio` flag to distinguish these from custom SDK releases. After a welcome
+with a transient ID, send `{"type":"position","x":3,"z":7}` to request a
+destination. Only the server advances positions. A frame carries `elapsed`
+in seconds and `players` with id, label, kind, x and z. Clients derive their
+visual simulations from that clock. Runner sends reset and finish events.
+Multiple tabs have different bodies and share one session's save key.
+The host never includes that key in a frame. A custom SDK release may use
+the arena wire format even if it replaces a Studio scene.
+
+## Worker scaling boundary
 
 One authoritative writer per world/arena. A fresh Wasm instance runs planar collision physics at 30 Hz, with a 128-connection admission cap. The spatial grid shares encoded frames across nearby viewers. Dense crowds still have quadratic outbound bytes. The cap is not a capacity guarantee. Before increasing it measure p95/p99 tick delay, bandwidth and client frame times under real input. Native Rust scene servers or spatial partitions with explicit handoff are candidates if the single writer saturates. Do not split contacts between writers without an ownership protocol.
 
