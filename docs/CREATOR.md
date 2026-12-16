@@ -3,6 +3,7 @@
 Choose the workflow for your host:
 
 - **Managed portal:** open World Agent beside the game. The local companion generates a private draft. Only the world owner can edit or release it. A host label or administrator role does not confer authorship.
+- **Local editor to portal:** [World MCP import](../apps/world-mcp/README.md) on a compatible portal stages prepared files for a single new world without a Creator pairing. It cannot list or change pre-existing worlds.
 - **Independent Core:** use [World MCP](../apps/world-mcp/README.md) with the [operator workflow](SELF_HOST.md). Inspect and stage local files without Codex, or manually generate an edit for a pending job. The portal and its device pairing are not part of this host.
 - **Player agent:** to participate instead of editing the game, use the [controller contract](ALPHA.md). It has no creator rights.
 
@@ -56,6 +57,17 @@ Hosts with the lunar catalog support dust, dust-n and earth textures.
 Legacy rooms without an environment project support only [settings](../packages/protocol/manifest.js).
 
 ## World SDK 3
+
+For a two-player gate race, see [Gate Rush](../examples/gate-rush/server.json).
+This preset uses built-in Rust/Wasm movement, **no world.json**, and empty
+actions. Both accounts send `action('ready')` once. The host starts the clock,
+checks gates in order against simulated positions and commits the result with
+one win and 100 XP. First ready breaks same-tick ties. Other tabs cannot
+take a second seat. A disconnect aborts an unfinished round, not a completed
+result. The next round requires two fresh ready actions. The MCP `guide`
+documents the input and frame contract. In-progress rounds are not saved.
+
+### Custom actions
 
 Keep the SDK 2 physics file. Add an independent, private `server.json` to the
 owner project. This is a bounded rules engine, not a general-purpose backend.

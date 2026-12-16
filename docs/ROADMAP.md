@@ -21,11 +21,47 @@ version numbers for those components or a claim that product 1.0 is complete.
 **Goal:** a first-time creator can build a multiplayer game, invite a friend,
 change it during play and recover a previous release.
 
-Next work, in order:
+### First milestone: local game to invited multiplayer
+
+Start with [World MCP](../apps/world-mcp/README.md). The product test is a
+friend joining the author's game, not successful file upload.
+
+1. **Connect.** One copyable local Codex configuration, one dedicated folder,
+   one browser approval for a new unlisted world. No Creator pairing for this
+   import. Keep existing-world grants separate. A hosted MCP URL is not shipped.
+2. **Adapt.** Give Codex the skill, SDK contract and local compatibility report.
+   Keep presentation in the client. Port shared decisions to supported server
+   rules. Flag unsupported mechanics. Never silently accept a client score.
+3. **Review and invite.** Inspect the file list and fingerprint, stage privately,
+   review and explicitly approve the exact job and base. Verify activation before
+   sharing a single-use invitation. No automatic directory listing.
+4. **Prove it.** Frostline tests peer movement, not trusted scoring. The
+   [Gate Rush](../examples/gate-rush) solo port tests server gates, time,
+   winner, rematch, reconnect and saved rewards. Frostline's downhill
+   trajectories and penalties still need their own validation. Time first-time
+   setup separately from the five-minute target for prepared projects. Record
+   agent edits separately from tests that start with a compatible project.
+
+### Parallel engineering
+
+- **Rust in both hosts:** move one rule set at a time to shared Rust, native
+  on self-host and Wasm on Workers. Replay inputs for parity, then profile CPU,
+  storage, bandwidth and latency. Retire the Node bridge only after parity.
+- **Persistence:** separate catalog and release records from room-local saves.
+  Test restart, duplicate input and interrupted activation. Preserve personal
+  balances across compatible updates; never equate a version rollback with a backup.
+- **Crowds now, zones later:** run 2/16/32/64 clients on a representative scene,
+  clustered and spread out, for 30 minutes. Measure p95/p99 tick and input
+  latency, bandwidth, memory, disconnects and device frame times. Try 128 after
+  meeting a declared budget. These are experiments, not supported capacities.
+- **Independent hosting:** keep an offline operator path without portal login or
+  paid inference. Test the same portable release on clean installations.
+
+### Next: in-game authoring and recovery
 
 1. **Make drafts independent of the generator.** Keep owner checks and version checks on the host. Let the owner reopen, try, discard or publish a saved draft when the editing machine is offline. Distinguish missing service, expired pairing, provider failure and invalid output. Preserve unsent text.
 2. **Give World Agent feedback.** Use a scoped project, asset inventory, SDK capabilities, conversation history and optional scene capture. Validate a candidate in a disposable host with desktop and touch clients. Return frames, events and errors for bounded retries. Report checks that did not run.
-3. **Offer creation without an install.** Add an isolated managed executor alongside local execution. Scope every job to one owner, world and base revision. Require explicit provider access, limits and cost selection. Evaluate a browser executor for lightweight jobs, not as an always-on server.
+3. **Offer creation without an install.** A Worker dispatches an isolated workspace per owner, world and base revision. Confirm hosted ChatGPT plan eligibility and explicit inference consent separately from login. Never silently switch billing. Browser-only execution is optional research.
 4. **Make releases recoverable.** Separate listing, invitations and deployment. Support backup, restore, a clean portable world package with licenses and deployment to another host. Reject incompatible updates until there is an explicit state migration.
 5. **Validate distribution.** Test one standalone package and its multiplayer connection before offering store export. Steam, App Store and Google Play are candidates, not current publishing integrations. Console support is exploratory.
 

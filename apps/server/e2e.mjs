@@ -25,9 +25,9 @@ async function stop(){
  for(const socket of sockets)socket.terminate();
  if(child?.exitCode===null){child.kill();await once(child,'exit')}
 }
-async function connect(scope){
+async function connect(scope,project=folder){
  const client=new Client({name:'local-test',version:'1'});
- await client.connect(new StdioClientTransport({command:process.execPath,args:[join(root,'../world-mcp/server.js'),origin,folder,scope],env:{CHAMBER_OWNER_FILE:join(folder,'owner.json')}}));
+ await client.connect(new StdioClientTransport({command:process.execPath,args:[join(root,'../world-mcp/server.js'),origin,project,scope],env:{CHAMBER_OWNER_FILE:join(folder,'owner.json')}}));
  clients.push(client);
  return async (name,args={})=>{
    const result=await client.callTool({name,arguments:args});
@@ -142,6 +142,45 @@ try{
  await owned('release',{world,base:4,job,confirm:true});
  await again.until(f=>f.release?.version===5&&f.progress.inventory.coin===5&&!f.orbit);
  console.log('Restart, rollback and owner scope OK');
+ const duel=await connect('new',join(root,'../../examples/gate-rush'));
+ await duel('login');
+ const {id:track}=await duel('create',{name:'Gate Rush'});
+ const include=['server.json'];
+ const {fingerprint}=await duel('inspect',{include});
+ const staged=await duel('stage',{world:track,base:0,include,fingerprint,note:'Gate Rush'});
+ assert.equal((await duel('review',{world:track,draft:true})).fingerprint,fingerprint);
+ await duel('release',{world:track,base:0,job:staged.job,confirm:true});
+ const runners=[];
+ for(const cookie of cookies){
+   const {url}=await duel('invite',{world:track});
+   const ticket=new URLSearchParams(new URL(url).hash.slice(1)).get('invite');
+   assert.equal((await post('join',{ticket},cookie)).status,200);
+   const runner=await play(track,cookie);
+   runners.push(runner);
+   runner.send({type:'action',name:'ready',version:1});
+ }
+ const [one,two]=runners;
+ const runnerId=(await one.until(f=>f.type==='welcome')).id;
+ const {race}=await one.until(f=>f.race?.phase==='racing');
+ two.send({type:'action',name:'win',version:1});
+ two.send({type:'move',x:0,z:8});
+ for(const [i,[x,z]] of race.gates.entries()){
+   one.send({type:'move',x,z});
+   await two.until(f=>f.race?.racers.some(([id,n])=>id===runnerId&&n===i+1));
+ }
+ const won=await one.until(f=>f.race?.winnerId===runnerId);
+ const lost=await two.until(f=>f.race?.winnerId===runnerId);
+ assert.deepEqual(won.race.last,lost.race.last);
+ assert.equal(lost.progress.xp,0);
+ assert.equal(won.progress.inventory.wins,1);
+ await stop();await boot();
+ const resumed=await play(track,cookies[0]);
+ const saved=await resumed.until(f=>f.race?.phase==='finished');
+ assert.deepEqual(saved.race.last,won.race.last);
+ assert.equal(saved.race.winnerId,null);
+ assert.equal(saved.progress.xp,100);
+ assert.equal(saved.progress.inventory.wins,1);
+ console.log('Gate Rush: MCP release, two players, one winner, SQLite restart OK');
 }finally{
  for(const client of clients)await client.close();
  await stop();

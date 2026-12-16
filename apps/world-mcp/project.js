@@ -7,6 +7,25 @@ import {createHash} from 'node:crypto';
 export const hash=text=>createHash('sha256').update(text).digest('hex');
 export const fingerprint=files=>hash(JSON.stringify(Object.entries(files).sort(([a],[b])=>a.localeCompare(b))));
 
+export async function analyze(root,options={}){
+  try{
+    const files=await project(root,options);
+    const browser=options.entry!==undefined && options.entry!=='scene.js';
+    const rules=files['server.json']?JSON.parse(files['server.json']):null;
+    return {
+      compatible:true, protocol:'gnt/1', entry:options.entry??'scene.js',
+      adapter:browser?'browser-positions':'sdk', files:Object.keys(files),
+      serverRules:rules?{mode:rules.race?'race':rules.mode??null,actions:Object.keys(rules.actions??{})}:null,
+      playtested:false,
+      next:browser?'Check network.sync usage. Peer positions do not validate scores or race results. Port authoritative actions to the SDK before claiming shared rules.'
+        :'Check server actions, private progress and shared events on two independent clients before release.'
+    };
+  }catch(error){
+    return {compatible:false,reason:error.message,playtested:false,
+      next:'Read guide, adapt a dedicated copy and analyze again. Do not upload.'};
+  }
+}
+
 function adapter(entry,width,length){
   return `import {mount} from './${entry}';
 export function render(move,{canvas,watching}){

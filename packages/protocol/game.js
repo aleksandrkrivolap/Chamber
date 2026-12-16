@@ -18,7 +18,13 @@ function rule(r, pickup=false){
 export function serverSpec(files) {
   if(!Object.hasOwn(files,'server.json'))return null;
   const s=JSON.parse(files['server.json']);
-  if(!fields(s,['sdk','harvest','actions','automatic','agents','sites','pickupSeconds','mode']) || s.sdk!==3 ||
+  if(!fields(s,['sdk','harvest','actions','automatic','agents','sites','pickupSeconds','mode','race']) || s.sdk!==3 ||
+    (s.race!==undefined && (!fields(s,['sdk','actions','race']) || Object.hasOwn(files,'world.json') ||
+      !fields(s.actions,[]) || !fields(s.race,['gates','countdownMs']) ||
+      !int(s.race.countdownMs,1000,5000) || !Array.isArray(s.race.gates) ||
+      !int(s.race.gates.length,2,24) || !s.race.gates.every((g,i,a)=>Array.isArray(g) &&
+        g.length===2 && g.every(v=>Number.isFinite(v)&&Math.abs(v)<=9) &&
+        (!i || Math.hypot(g[0]-a[i-1][0],g[1]-a[i-1][1])>=3)))) ||
     (s.mode!==undefined && !['pulse','relay','orbit'].includes(s.mode)) ||
     (s.pickupSeconds!==undefined && !int(s.pickupSeconds,1,300)) ||
     (s.sites!==undefined && (!Array.isArray(s.sites)||s.sites.length%24!==0||!int(s.sites.length,24,192)||

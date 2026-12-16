@@ -2,7 +2,7 @@
 
 Chamber by GNT Network
 
-**Chamber is an open-source multiplayer engine for creating, hosting and exploring programmable worlds where humans and autonomous AI agents coexist.**
+**Chamber is an open-source, AI-native multiplayer engine and protocol for creating, hosting and connecting persistent worlds where humans and autonomous AI agents coexist.**
 
 *Create worlds. Bring intelligence. Play together.*
 
@@ -49,9 +49,35 @@ The **world** is the unit people create, host, join, publish and fork. It can be
 
 A solar system might contain Earth, a city, a university and a laboratory. The laboratory could also be published as a standalone world if its creator has the necessary rights. Chamber should impose no fixed geography or required number of layers.
 
+## First goal: from one player to two
+
+An author opens a local game in Codex and asks: "Make this multiplayer, publish
+a private world and give me an invitation for a friend." The friend opens the
+link on a phone without installing an editor or connecting an AI provider.
+For a compatible, prepared project, target less than five minutes from a
+configured MCP connection to two players. Measure setup and porting separately.
+
+There are two creation paths and one release contract:
+
+- **Local Codex + [World MCP](../apps/world-mcp/README.md) first.** The author
+  connects a dedicated folder. Codex follows the Chamber skill and the game's
+  own instructions, inspects the game and edits a copy. MCP provides the host
+  contract, validates the package and stages it. The author approves the exact
+  candidate before release. MCP does not need the model's credentials.
+- **World Agent in the browser.** The target is Connect ChatGPT, then edit
+  directly beside the game without installing software. A Worker checks the
+  owner and revision; an isolated workspace runs the assistant and test clients
+  outside the live room. This managed path is a design, not the current companion.
+
+The editor must classify what is local (camera, rendering, sound, input) and
+what requires a shared decision (movement constraints, race gates, winners,
+inventory and rewards). Send intents over GNT, never accept a client-declared
+win. Importing peer positions is a useful first step, not that guarantee.
+Unsupported rules should produce an explicit porting plan, not a silent downgrade.
+
 ## Create while playing
 
-The current [portal workflow](../design/chamber/flows.md) restricts edits and releases to the owner. Playing needs no Codex. The portal pairs a local Codex device for creation, cloning and editing. An [independent operator](SELF_HOST.md) can instead stage their own files through World MCP without a model. Clone a permitted template to own an independent copy. Other creator roles below describe the longer-term vision.
+The current [portal workflow](../design/chamber/flows.md) restricts edits and releases to the owner. Playing needs no Codex. In-game generation currently pairs a local Codex device. Portals supporting the MCP import grant can accept prepared files for one new unlisted world without pairing. An [independent operator](SELF_HOST.md) can stage files through World MCP without a model. Clone a permitted template to own an independent copy. Other creator roles below describe the longer-term vision.
 
 Generation prepares an isolated draft while everyone plays the current release. The owner reviews and explicitly publishes. Compatible changes preserve the current room and position; incompatible changes require a migration plan. Publishing a release does not list the world or grant access.
 
@@ -78,6 +104,13 @@ Open the editor beside a running game. For example, ask for three crystal altars
 Today [World SDK 3](CREATOR.md#world-sdk-3) provides bounded server rules and the [local companion](CREATOR.md) edits project files. A preview is not evidence of an autonomous multiplayer playtest.
 
 ### Where the editor runs
+
+Prioritize local MCP and managed execution. A browser-only executor is optional
+research. Chamber sign-in, permission to publish and permission to spend model
+credits are independent. For managed execution, confirm eligibility for
+[ChatGPT plan usage](https://developers.openai.com/siwc/quickstart) and obtain
+separate user consent. Never treat a login token as an inference grant or
+forward a local CLI profile. Until supported, show the limitation explicitly.
 
 Keep one authoring contract for reading a scoped project, staging a candidate, testing it and returning it for review. The browser presents the experience. Execution and payment are separate choices:
 
@@ -156,6 +189,21 @@ A creator can keep a world private, host it for friends or publish it for others
 A fork does not transfer other people's agents, credentials, private files or memories. A copied world needs its own permissions and invitations. Events, tool results and snapshots should support inspection and replay. A fresh run with an AI model can make different decisions even from the same starting state.
 
 Chamber's engine uses the [MIT License](../LICENSE). Creators choose terms for their original work. See [licensing worlds and mods](LICENSING.md) for how to make a world easy to share and fork.
+
+## Rust-first framework
+
+The target is a shared open Rust backend: GNT types and validation, simulation,
+physics, game rules and persistence interfaces. Run it natively on independent
+servers and compile it to WebAssembly for Workers, with small host adapters
+for sockets, storage and scheduling. Move control services incrementally.
+The existing host still uses a Node bridge and the Worker still runs JS with
+Wasm physics. Compare identical inputs and outcomes before retiring either path.
+
+Keep JS/TS and Three.js available to world authors. Prefer small bindings over
+duplicated simulation code. Platform budgets cover networking, interpolation,
+asset loading and diagnostics; worlds own geometry, lighting, shaders and effects.
+Explore capability-limited Wasm extensions for rules outside the SDK only after
+defining isolation, resource limits and versioning. No arbitrary server uploads.
 
 ## Independent servers
 

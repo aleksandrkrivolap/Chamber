@@ -1,6 +1,7 @@
 import { PulseMatch } from './pulse.js';
 import { RelayMatch } from './relay.js';
 import { OrbitMatch } from './orbit.js';
+import { GateRace } from './race.js';
 export const HZ = 30;
 export const CAP = 128;
 export const rocks = Array.from({ length: 36 }, (_, i) => {
@@ -58,11 +59,13 @@ export class Arena {
     this.sim.spawn(id, x, z, 0.55);
     this.rosterChanged = true;
     this.players.set(id, { id, x, z, socket, account, kind, label, identity: identity || id, at: 0, seq: 0 });
+    this.race?.park(id);
     socket.send(JSON.stringify({ type: 'welcome', id, hz: HZ, rocks }));
     return id;
   }
 
   leave(id) {
+    this.race?.remove(id);
     this.match?.remove(id);
     this.rosterChanged = true;
     const key=this.players.get(id)?.identity;
@@ -76,6 +79,7 @@ export class Arena {
   set game(game){
     this.match?.dispose?.();
     this.rulesEngine=game;
+    this.race=game?.spec.race ? new GateRace(this) : null;
     this.match=game?.spec.mode==='orbit' && this.sim.space ? new OrbitMatch(this) :
       game?.spec.mode==='pulse' ? new PulseMatch(this) :
       game?.spec.mode==='relay' && this.sim.grove ? new RelayMatch(this) : null;
@@ -125,6 +129,10 @@ export class Arena {
       if(now-(p.actionAt??0)<100)return;
       p.seq=m.seq;
       p.actionAt=now;
+      if(this.race){
+        if(m.name==='ready')this.race.ready(id,now);
+        return;
+      }
       if(this.match instanceof RelayMatch){
         this.match.cast(id,m.name,now);
         return;
@@ -153,13 +161,15 @@ export class Arena {
       ![m.x, m.z].every((v) => Number.isFinite(v) && Math.abs(v) <= 47)
     )
       return;
+    if(this.race && (this.race.phase!=='racing'||!this.race.racers.has(id)||
+      Math.abs(m.x)>10 || Math.abs(m.z)>10))return;
     Object.assign(p, { x: m.x, z: m.z, seq: m.seq });
     this.match?.ready(id,now);
     if(this.sim.grove)this.sim.move(id,m.x,m.z);
   }
 
   gemsAt(now) {
-    if(this.match instanceof RelayMatch)return [];
+    if(this.race || this.match instanceof RelayMatch)return [];
     const { epoch, ready } = this.state;
     const gems = [];
     for (let i = 0; i < ready.length; i++) {
@@ -209,6 +219,7 @@ export class Arena {
     }
     if(this.sim.grove)this.sim.tick(this.state.active && (!this.match || (this.match instanceof PulseMatch && this.players.size===1)));
     else this.sim.tick();
+    this.race?.step(now);
     if (++this.frame % 3 && !this.sim.grove) return;
     this.advance(now);
     this.match?.step(now);
@@ -258,6 +269,7 @@ export class Arena {
             frame: this.frame,
             seconds,
             players,
+            race:this.race?.snapshot(now),
             pulse:this.match instanceof PulseMatch ? this.match.snapshot(players,now) : undefined,
             relay:this.match instanceof RelayMatch ? this.match.snapshot(now) : undefined,
             count: this.players.size,

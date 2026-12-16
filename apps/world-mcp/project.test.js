@@ -3,7 +3,24 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,writeFileSync,symlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {project,fingerprint} from './project.js';
+import {analyze,project,fingerprint} from './project.js';
+
+test('analysis separates browser positions from declared rules, not a playtest',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'world-analysis-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  writeFileSync(join(dir,'main.js'),'export function mount(){}');
+  const report=await analyze(dir,{entry:'main.js'});
+  assert.equal(report.adapter,'browser-positions');
+  assert.equal(report.playtested,false);
+  assert.equal(report.serverRules,null);
+  assert.equal((await analyze(dir,{entry:'../main.js'})).compatible,false);
+  writeFileSync(join(dir,'scene.js'),'export function render(){}');
+  writeFileSync(join(dir,'release.js'),'export const v=1;');
+  writeFileSync(join(dir,'server.json'),'{"sdk":3,"actions":{"award":{"give":{"coin":1}}}}');
+  const native=await analyze(dir,{include:['server.json']});
+  assert.deepEqual(native.serverRules.actions,['award']);
+  assert.equal(native.adapter,'sdk');
+});
 
 test('adapter includes only reachable files and rejects unsafe imports',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'world-import-'));

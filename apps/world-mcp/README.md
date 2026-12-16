@@ -1,5 +1,45 @@
 # World MCP
 
+For a server-scored example, compare [the solo game](../../examples/gate-rush/solo.js)
+with [the native client](../../examples/gate-rush/scene.js). Point MCP at
+`examples/gate-rush`, call `guide`, then use `{"include":["server.json"]}`
+for analyze, inspect and stage. Only scene.js, release.js and server.json
+should be staged. The host supplies ordered gate checks, a shared finish and
+private lifetime wins. Run the [self-host test](../server/e2e.mjs) after
+building the release binary and live client. It creates a disposable world,
+invites two players, races and verifies the SQLite result after restart.
+
+## First private import from Codex
+
+From a trusted checkout with dependencies installed, generate a command for
+your own portal and dedicated game directory (macOS/Linux):
+
+```sh
+node apps/world-mcp/connect.mjs https://your-portal.example ./apps/alpine
+```
+
+Review the printed paths and run the resulting `codex mcp add` command once.
+It registers a **local stdio process** named `chamber`, not a hosted MCP URL.
+Use a fresh Codex session. Remove the connection with `codex mcp remove chamber`
+when done. Reconfigure for a different directory. No local Creator files or
+provider keys are required by this mode. The portal must support `import`.
+
+Example prompt for the included game:
+
+> Use Chamber guide and analyze Frostline (race.js, width 20, length 404).
+> Tell me what is synchronized. Inspect the files, request one private import,
+> stage a draft and show me the review. Wait for my approval before release.
+> After confirming sync give me one invitation. Do not list the world.
+
+The [skill](SKILL.md) is returned by `guide`; it is not automatically installed
+into your game. `analyze` is static and does not prove a game runs. On a compatible
+portal, sign in, compare the approval code and confirm `import` for **one new
+unlisted world**. The grant ends at logout or expiry (at most an hour). It cannot
+list the game in the directory or edit another world. Save the world URL;
+a later import grant cannot resume an old world.
+
+## Other scopes
+
 Run with Node 22.13+ after workspace install. Set the MCP client's command to
 `node` and supply absolute paths. Example for a stdio client:
 

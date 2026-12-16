@@ -5,14 +5,14 @@ import {homedir} from 'node:os';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {randomBytes} from 'node:crypto';
-import {project,fingerprint,hash} from './project.js';
+import {project,fingerprint,hash,analyze} from './project.js';
 
 const [origin,root,scope='new']=process.argv.slice(2);
-if(!root||!['new','owned'].includes(scope)||new URL(origin).origin!==origin||
+if(!root||!['new','owned','import'].includes(scope)||new URL(origin).origin!==origin||
    !/^https:\/\//.test(origin)&&!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))
-  throw Error('Usage: node server.js HTTPS_ORIGIN GAME_DIRECTORY [new|owned]');
+  throw Error('Usage: node server.js HTTPS_ORIGIN GAME_DIRECTORY [import|new|owned]');
 const server=new McpServer({name:'gnt-world',version:'0.1.0'});
-const localFile=process.env.CHAMBER_OWNER_FILE;
+const localFile=scope==='import'?undefined:process.env.CHAMBER_OWNER_FILE;
 function localKey(){
   const owner=JSON.parse(readFileSync(localFile,'utf8'));
   if(owner.origin!==origin||!/^\w{64}$/.test(owner.key))throw Error('Owner file must match the configured host');
@@ -33,7 +33,10 @@ async function call(action,data={}){
   return result;
 }
 function tool(name,description,inputSchema,handler){
-  server.registerTool(name,{description,inputSchema},async args=>{
+  // Only the offline preflight tools read local files without contacting a host.
+  const annotations=['guide','analyze','inspect'].includes(name)
+    ?{readOnlyHint:true,openWorldHint:false,idempotentHint:true}:undefined;
+  server.registerTool(name,{description,inputSchema,annotations},async args=>{
     try{return {content:[{type:'text',text:JSON.stringify(await handler(args))}]}}
     catch(e){return {isError:true,content:[{type:'text',text:e.message}]} }
   });
@@ -46,7 +49,7 @@ if(localFile)tool('request_edit','Create an owner job for the local Creator CLI.
   world,base,prompt:z.string().min(1).max(4000)
 },args=>call('start',args));
 tool('login','Return a browser approval URL. User must verify the code. Scope is fixed at server start.',{},async()=>{
-  token??='mcp_'+randomBytes(32).toString('hex');
+  token??=(scope==='import'?'mcp_import_':'mcp_')+randomBytes(32).toString('hex');
   const digest=hash(token);
   if(localFile){
     const r=await fetch(origin+'/v1/creator/local-login',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
@@ -60,10 +63,16 @@ tool('logout','Revoke this session.',{},async()=>{const result=await call('mcp-l
 tool('worlds','Check login and list only worlds in this owner grant.',{},()=>call('mcp-list'));
 tool('create','Create an empty unlisted SDK world. Does not publish.',{name:z.string().min(1).max(100)},args=>call('mcp-create',args));
 tool('guide','Read the import contract before adapting local games.',{},async()=>({
+  scope, root,
+  instructions:readFileSync(new URL('SKILL.md',import.meta.url),'utf8'),
   browser:'Entry exports mount(canvas, network). No external requests. Optional network.sync(x,y) once per render returns nearby {id,x,y,label,kind,account} peers. Set width to max absolute x and length to positive course length. This maps positions, not scoring.',
   native:'scene.js exports render(move,{canvas,control,action,watching}) returning (frame,self)=>void. Supply release.js; include server.json, world.json and any unreferenced files explicitly. Native engines need a browser port.',
-  pipeline:'inspect -> create -> stage(base, fingerprint) -> review -> release(base, job) -> directory. Existing draft? Read it first; never discard without user approval.'
+  sprint:'For an ordered gate duel use server.json {"sdk":3,"actions":{},"race":{"gates":[[-7,5],[0,-7],[7,5]],"countdownMs":2000}}. Supply your own 2-24 gates [x,z], each coordinate -9..9, consecutive centers >=3 apart, countdown 1000..5000. No world.json. Two distinct signed-in players each send action("ready") on click, same to rematch. Server resets positions near origin, allows move(x,z) targets while racing only, verifies gates in order within radius 1.25, awards 1 win and 100 XP to first finisher. No client scoring.',
+  frames:'Ignore non-frame messages. frame.players rows [id,x,z,account,kind,label], self is numeric id. frame.race={phase:"waiting"|"countdown"|"racing"|"finished",round,remainingMs,gates,racers:[[id,numberCleared],...],winnerId, last:{round,label,elapsedMs}|null}. winnerId is null after restart. A disconnect cancels an unfinished duel. frame.progress?.inventory?.wins and frame.progress?.xp are private lifetime totals. Studio previews may lack race and progress, draw a fallback. Never act while watching. Use release.js exporting const version=1; flat .js modules only.',
+  pipeline:'analyze -> inspect -> login -> worlds -> create -> stage(base, fingerprint) -> review(draft:true) -> explicit approval -> release(base, job, confirm:true) -> invite. Never discard a pending draft without user approval.'
 }));
+tool('analyze','Check compatibility locally before login. No execution, upload or approval. See guide for porting steps.',
+  source,args=>analyze(root,args));
 tool('inspect','Validate a local flat JS module graph without executing or uploading it. Review the exact file list.',source,async args=>{
   const files=await project(root,args);
   return {files:Object.keys(files),bytes:Buffer.byteLength(JSON.stringify(files)),fingerprint:fingerprint(files)};
@@ -101,6 +110,6 @@ tool('release','Publish the specified reviewed draft to all connected players.',
   const result=await call('release',{world,job});
   return {...result,url:origin+'/play?world='+world};
 });
-tool('directory','List or unlist a personal world. Entry still requires an invitation.',{world,listed:z.boolean()},args=>call('mcp-directory',args));
+if(scope!=='import')tool('directory','List or unlist a personal world. Entry still requires an invitation.',{world,listed:z.boolean()},args=>call('mcp-directory',args));
 tool('invite','Issue a one-use invitation link for a player.',{world},async args=>({url:origin+'/#invite='+(await call('mcp-invite',args)).ticket}));
 await server.connect(new StdioServerTransport());
