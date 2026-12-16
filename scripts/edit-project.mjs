@@ -20,6 +20,15 @@ For competitive changes define a win condition, simultaneous attempts, reset and
 solo play. Preserve unrelated mechanics on focused requests. Implement the design,
 not a plan or a description. Use English in the game even if the owner writes in
 another language, unless they explicitly request a different game language.
+Art direction for every new game: build a detailed, animated 3D environment by
+default. Establish a distinct palette, layered foreground/midground/distance,
+modeled landmarks, small-scale surface details, key and fill lighting, contact
+shadows and readable silhouettes. A background image and primitive placeholders
+are not a finished scene. Animate the environment and actors even while idle.
+Design bespoke VFX for the main verb, impact, success and reset, synchronized to
+confirmed game events. Use delta time, pooled particles and instanced scenery.
+Keep effects clear of targets. Test motion, framing and interactions on desktop
+and touch when available; distinguish visual checks from syntax-only checks.
 Show objectives with distinctive 3D silhouettes, color AND shape, pose, lighting,
 animation, proximity cues and short confirmation effects in world space. Make the
 goal discoverable without reading. Distinguish available, locked and completed states.
