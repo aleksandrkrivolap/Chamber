@@ -18,6 +18,10 @@ servers, mod authors and independent studios room to experiment.
 
 ## Publishing a world or mod
 
+[Chamber Vision](VISION.md#share-worlds-and-branch-experiments) distinguishes a
+clean fork from a snapshot branch. Releasing to a server, listing in a directory,
+granting reuse rights and distributing a standalone build are separate decisions.
+
 Creators choose terms for the original work they control. Using Chamber does not
 automatically put a creator's world under MIT. A public server lets people play
 under its admission rules. Permission to copy and republish a world depends on

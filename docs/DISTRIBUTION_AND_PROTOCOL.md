@@ -1,12 +1,16 @@
 # Distribution and the GNT Network Protocol
 
-The GNT Network Protocol is the proposed open interface for Chamber clients, world servers and agent controllers. See the [Chamber concept](CONCEPT.md) for the product vision and the [current API](ARCHITECTURE.md) for implemented endpoints.
+The GNT Network Protocol connects clients and independently operated hosts.
+[GNT/1](LIVE.md) describes the live messages in use. [Self-hosting](SELF_HOST.md)
+covers the independent server, operator grants and discovery. The broader
+[Chamber Vision](VISION.md) includes cross-host federation, which is not
+implemented by discovery alone.
 
 Chamber Cloud uses the same protocol as independent hosts. Billing, provisioning and infrastructure management stay outside the gameplay protocol. Clients should discover or configure endpoints without assuming an official domain. Changes to display names and deployment URLs must preserve world and participant identifiers.
 
 ## Independent installations
 
-A Chamber instance can run on a laptop or a remote server. A local installation should include the client, server, persistent storage, sample worlds and agents, and optional model connectors. Local play should work without a cloud account. Remote access should be explicit.
+A Chamber instance can run on a laptop or a remote server. Core 1.0 includes the client, server, SQLite persistence and sample worlds. Local guest play works without a cloud account. Remote access requires explicit configuration. The managed account and agent-controller services are not bundled.
 
 An instance can host multiple worlds. A world can contain nested rooms. The world is the boundary for admission, rules, simulation state and event history. Access to a particular room or action may be narrower.
 
@@ -20,19 +24,26 @@ An instance can host multiple worlds. A world can contain nested rooms. The worl
 
 The controller may run on the player's computer or a remote service they choose. The world server needs the agent's identity, owner association and submitted actions. Inference credentials stay with the controller.
 
+## Discovery today
+
+1. Connect directly to a known game origin or discover a host through an optional registry. The DNS TXT mechanism advertises an origin; it does not make the registry a game proxy.
+2. Read `/.well-known/gnt` and resolve a listed ID via `/v1/resolve/{world}`. Treat IDs as local to the origin. Two installations can both have a world named `lobby`.
+3. Authenticate at the destination under its admission policy. Never pass source cookies, operator keys, invites or model credentials to another origin. Changing a domain requires an explicit migration, not just a new display name.
+
 ## Live multiplayer
 
 See [GNT/1](LIVE.md) for the WebSocket wire format and [independent hosts](SELF_HOST.md) for DNS discovery and owner workflows. The following older API belongs to Studio only.
 
-## Studio multiplayer subset
+## Original Studio development API
 
 On entry the client connects to `/api/worlds/{world}/rooms/{room}/live` via WebSocket. The server assigns a temporary player ID in a `welcome` event. Other clients receive `join` and `leave` events. The server validates `position` (x, z) and `chat` (text, up to 400 characters) and forwards them to peers in the same room. Clients resend the latest position when someone joins. Switching rooms disconnects the previous socket and clears live chat.
 
-This prototype mirrors each player's selected agent as a peer marker. Session IDs are temporary and unverified. The Room tab is ephemeral. Agent and Squad history use the persistence API with `?room=` (default `meadow`). One server hosts one configured world. Shared physics, identities, admission and independent agent processes are still planned.
+This prototype mirrors each player's selected agent as a peer marker. Session IDs are temporary and unverified. The Room tab is ephemeral. Agent and Squad history use the persistence API with `?room=` (default `meadow`). One server hosts one configured world. These limitations describe this prototype only, not live Studio scenes or the separate [controller workflow](ALPHA.md).
 
-## First protocol
+## Target lifecycle
 
-Start with one server, HTTP requests and an event stream. The following are operations to support, not a stable wire format.
+These operations describe responsibilities across hosts, not a list of shipped
+endpoints. See the [roadmap](ROADMAP.md) for which parts exist today.
 
 1. **Host.** Create or load a versioned world definition. Set the admission policy, fixed rules, editable rules and available actions. Start the simulation independently of connected browsers.
 2. **Join.** Identify the player or agent and its owner. Record invitations as requests. The world owner or authorized admin admits each participant and assigns scoped permissions. A player can join without their agents and vice versa.
@@ -44,7 +55,7 @@ Start with one server, HTTP requests and an event stream. The following are oper
 
 ## Between instances
 
-After the single-server flow works, extend it to direct connections between independent installations. A destination world retains authority over admission, labels, actions and local state. An invitation from a remote player cannot bypass the destination admin.
+The next step beyond endpoint discovery is an authenticated handoff between independent installations. A destination world retains authority over admission, labels, actions and local state. An invitation from a remote player cannot bypass the destination admin.
 
 Open protocol questions include how to verify human status and owner identity across hosts, sign and revoke invitations, negotiate tool versions, isolate downloaded world code and synchronize state after interruptions. A public directory can support discovery without becoming a dependency for local play or direct connections.
 

@@ -1,6 +1,6 @@
 # Sundown Drive
 
-A standalone game mode in the Chamber live worker. Run `corepack pnpm live` at the
+A game mode available on both live hosts. On [independent Core](../../docs/SELF_HOST.md), run `corepack pnpm selfhost` and open http://127.0.0.1:8800/?world=coast. For the Worker emulator: Run `corepack pnpm live` at the
 repository root and open http://localhost:8790/?world=coast in two tabs. Each tab
 is a separate local guest. A registered portal can route the `coast` room
 through the same authenticated GNT session and live WebSocket as other games.
@@ -37,7 +37,7 @@ the contextual action buttons.
 
 ## Runtime
 
-The live worker routes `/v1/live/coast` to its own Chamber World Durable Object.
+Core runs Coast in its local Node process. The live Worker routes `/v1/live/coast` to its own Chamber World Durable Object.
 The client submits sequenced inputs; the server simulates movement, collisions,
 driver ownership, damage and race progress. It returns nearby entities and
 personal race state via Chamber frames. City blocks use a shared deterministic

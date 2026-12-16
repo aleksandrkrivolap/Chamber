@@ -18,9 +18,9 @@ For an [independent host](../../docs/SELF_HOST.md), set `CHAMBER_OWNER_FILE` onl
 never run it on behalf of untrusted users. Only configure a trusted origin and a
 source directory dedicated to one game. A raw GNT discovery endpoint is not a portal.
 
-1. Call `login`, open its URL in the browser where you signed in and paired
+1. Call `login`. On independent Core the local owner file authorizes the grant directly; no portal, subscription or browser approval is required. On a managed portal, open the returned URL in the browser where you signed in and paired
    Creator, check the profile, scope and code, and approve. `worlds` confirms login.
-   `new` requires the paired Creator on this machine and reserves a single new
+   On the portal, `new` requires the paired Creator on this machine and reserves a single new
    ID per grant. `owned` requires explicit browser approval for all owner worlds.
    Login lasts one hour or until revoked. Call `logout` before stopping.
 2. Call `guide` and `inspect`. For Frostline use `{"entry":"race.js","length":404,"width":20}`
@@ -30,12 +30,19 @@ source directory dedicated to one game. A raw GNT discovery endpoint is not a po
    Use `review` for version, pending job, history and individual source files.
    Edit files in the configured local directory. The MCP never executes the game.
 4. `stage` with the same inspection options plus world, base version, note and
-   fingerprint. Review the draft with `draft: true`. Playtest it in Studio.
+   fingerprint. Review the draft with `draft: true`. Playtest the candidate using a compatible portal preview or a disposable host, not production saves. The standalone host does not bundle the portal editor.
    Explicitly call `release` with world, job, base and confirm=true. Check synced.
    Repeat from inspection for updates. To roll back, `restore` an old version as a
    new draft and release that draft. `discard` requires the exact job and confirmation.
 5. `directory` toggles listing for personal worlds, not admission. `invite`
    generates a single-use invite. Never share the URL beyond the intended player.
+
+### Generating instead of staging
+
+With a local owner file, `request_edit` only starts a pending job. Use the
+[manual generation command](../../docs/SELF_HOST.md#ownership-and-publication)
+with its world and job IDs, then review and confirm as above. This optional
+path uses a separate external model login. The direct file path does not.
 
 ## What imports
 

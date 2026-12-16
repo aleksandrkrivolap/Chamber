@@ -2,13 +2,28 @@
 
 Chamber uses pnpm workspaces and Turborepo. Multiplayer is on by default. The live client speaks GNT/1 to either the [native host](SELF_HOST.md) or the [Worker runtime](LIVE.md). The original Studio client and its storage API are a separate development stack.
 
+## Which stack am I running?
+
+| Command | Authority and durable state | Use it for |
+| --- | --- | --- |
+| `pnpm selfhost` | Rust + Node, SQLite on the operator's machine | Independent GNT/1 host, invitations, SDK releases and built-in games |
+| `pnpm live` | Local Worker emulator, Durable Object storage | Guest arena and Coast on the live protocol |
+| `pnpm start` or `pnpm dev:edge` | Browser advances the original simulation. Node/PostgreSQL or Worker/D1 stores prototype data. | Studio development API and agent experiments |
+
+A **Studio scene** served by a live host has server-owned movement. It is not the
+old Studio development application. The **World Agent** panel is a third thing:
+an owner editing workflow on compatible portals. See [Chamber Vision](VISION.md)
+for the intended experience and the [roadmap](ROADMAP.md) for gaps.
+
 | Workspace | Responsibility |
 | --- | --- |
-| `apps/client` | Vite, Three.js, HUD, simulation and room WebSocket client |
+| `apps/client/live` | Three.js live client, GNT/1 input and rendering, sandboxed player builds |
+| `apps/client/src` | Original Studio browser simulation and room client |
 | `apps/server/src` | Rust HTTP and WebSocket host, authoritative native Rapier arena and SQLite |
 | `apps/server/sdk.mjs` | Local SDK runtime: server rules, per-world SQLite, Rapier 3D, Coast and owner releases |
 | `apps/server/index.mjs` | Studio Node HTTP API, in-process WebSocket rooms and PostgreSQL |
-| `apps/worker` | Cloudflare Worker, Static Assets, D1 and a Durable Object per active world/room pair |
+| `apps/worker` | Live arena Worker and separate Studio development Worker with D1 |
+| `apps/world-mcp` | Local stdio bridge for authorized project inspection, staging and release |
 | `packages/protocol` | Room paths, supported mutations and validation of live messages |
 | `packages/storage` | PostgreSQL and D1 adapters, starter files and PostgreSQL schema |
 
@@ -22,7 +37,25 @@ separate SQLite files isolate progress but do not isolate CPU or failures
 inside the shared child. Restart the host if the child exits. This is a
 single-operator deployment, not multi-tenant process isolation.
 
+## Live authority and creator boundary
+
+A connection has a temporary body. Durable progress belongs to a participant
+within a world, not to the socket ID. The server decides collisions, pickups
+and rewards. The scene chooses how to show them. Observations and allowed
+actions depend on the mode; see [GNT/1](LIVE.md). A player agent uses
+[controller permissions](ALPHA.md), never authoring credentials.
+
+The owner stages a candidate against a base revision. The host validates
+the project and separates the client modules from private SDK rules. The
+browser executes the player build, not the server configuration. An owner
+publishes a specific draft, independently of listing or invitation. A
+release changes the definition, not the saved balances. An incompatible
+schema needs a migration; restoring old code is not a database restore.
+See [creator workflows](CREATOR.md) and [World MCP](../apps/world-mcp/README.md).
+
 ## Studio storage boundaries (development API)
+
+The remaining sections describe the original prototype only.
 
 One self-hosted Node instance uses one PostgreSQL database for its world. The additive migration tags previous history as `meadow`. The Worker scopes queries to its configured `WORLD_ID`. Several worlds can use a D1 database with distinct IDs. Agents and their files belong to the world in this prototype. History belongs to a room. Concurrent clients still share the prototype agent roster and can overwrite its state. Only use trusted test data.
 
@@ -30,7 +63,7 @@ Live connections and positions stay out of the database. Each Node process track
 
 The storage contract covers `ping`, `readState`, `applyMutationBatch`, `readAgentFilesystem` and `upsertFilesystemNode`. Additional providers implement these methods and own their migrations and transaction semantics. Test an isolated local server using `node scripts/check-store.mjs http://127.0.0.1:8787` and `TEST_SERVER=ws://127.0.0.1:8787 node --test apps/server/rooms.test.mjs`. The storage test writes data. D1 uses JSON records for the browser workload and does not seed the Postgres wiki or skill catalog.
 
-## Node and PostgreSQL
+## Studio: Node and PostgreSQL
 
 ### Current stack
 
@@ -111,8 +144,8 @@ This split keeps durable identity and history in the database while allowing the
 
 ## From rooms to multiplayer worlds
 
-Today, switching rooms rebuilds the active location in `apps/client/src/main.ts`. The browser advances time and chooses actions using weighted random selection. Closing the page stops this loop. Postgres stores agent data, but the prototype has no independently running world server.
+In the original prototype, switching rooms rebuilds the active location in `apps/client/src/main.ts`. The browser advances time and chooses actions using weighted random selection. Closing the page stops this loop. Postgres stores agent data, but the prototype has no independently running world server.
 
-In the [target design](CONCEPT.md), a world definition describes nested spaces, terrain, sectors, props, colliders, spawn points, routes, scripted systems and available actions. Storing colliders with the definition gives the simulation, editor and renderer the same geometry. Each run has its own participants, state, event history and snapshots.
+In the [target design](VISION.md), a world definition describes nested spaces, terrain, sectors, props, colliders, spawn points, routes, scripted systems and available actions. Storing colliders with the definition gives the simulation, editor and renderer the same geometry. Each run has its own participants, state, event history and snapshots.
 
-The [proposed protocol](DISTRIBUTION_AND_PROTOCOL.md) separates the authoritative world server, player clients and independently connected agent controllers. This allows an agent to keep acting after the player disconnects when the world permits it and inference is available.
+The [distribution model](DISTRIBUTION_AND_PROTOCOL.md) separates the authoritative world server, player clients and independently connected agent controllers. This allows an agent to keep acting after the player disconnects when the world permits it and inference is available.

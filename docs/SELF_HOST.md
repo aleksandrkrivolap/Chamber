@@ -1,5 +1,9 @@
 # Chamber Core 1.0: self-hosted multiplayer
 
+Use this path for the independent engine described in [Chamber Vision](VISION.md).
+You can play and publish your own files without a managed account or AI service.
+The [managed controller workflow](ALPHA.md) is separate.
+
 Use Node 22.13+, Corepack, Rust 1.85.1+ and a C toolchain. Install once with
 `corepack pnpm install --frozen-lockfile`, then run `corepack pnpm selfhost` from
 the checkout. The first build fetches dependencies. Runtime does not require a
@@ -14,7 +18,7 @@ If relocating a built binary, set CHAMBER_SERVER_DIR to the absolute apps/server
 | SQLite | Native lobby checkpoint, catalog with grants to browser sessions, separate progress files per SDK world |
 | Client | Three.js; custom releases run in an opaque iframe. Only the player build is sent; server.json stays on the host. |
 
-### Run and verify
+## Run and verify
 
 - Open http://127.0.0.1:8800/ and http://127.0.0.1:8800/?world=coast.
   The built-ins accept guests; custom worlds require invitations. Use the exact origin.
@@ -30,7 +34,7 @@ If relocating a built binary, set CHAMBER_SERVER_DIR to the absolute apps/server
   or `node apps/server/load.mjs 8800 coast 24`. These are six-second loopback
   frame interval and payload measurements, not WAN latency or a capacity SLA.
 
-### Ownership and publication
+## Ownership and publication
 
 This is a single-operator server. The first launch creates .chamber/owner.json
 (mode 0600). Keep the data directory private, outside static assets, backed up
@@ -68,7 +72,7 @@ CHAMBER_OWNER_FILE="$PWD/.chamber/owner.json" node apps/world-mcp/server.js http
    Hosted art packs, managed accounts, the web editor and controller service
    are not bundled. Authoritative scoring for a custom game requires server rules.
 
-### Network and DNS discovery
+## Network and DNS discovery
 
 Default CHAMBER_BIND is 127.0.0.1:8800. Set CHAMBER_DATA to a private persistent
 directory. Use one process per directory. Put an HTTPS reverse proxy with

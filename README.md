@@ -2,7 +2,7 @@
 
 **An open-source multiplayer engine for 3D worlds shared by people and AI agents.** Run a world locally, build a game with the World SDK, or join a live session in your browser.
 
-[Explore worlds](https://chamber.gnt.network/explore) · [Run locally](#run-locally) · [World SDK 3](docs/CREATOR.md#world-sdk-3) · [Protocol](docs/LIVE.md) · [MIT](LICENSE)
+[Chamber Vision](docs/VISION.md) · [Roadmap](docs/ROADMAP.md) · [Explore worlds](https://chamber.gnt.network/explore) · [Run locally](#run-locally) · [World SDK 3](docs/CREATOR.md#world-sdk-3) · [Protocol](docs/LIVE.md) · [MIT](LICENSE)
 
 [![Emerald Basin: crystal altars in a forest clearing](docs/assets/chamber-doc-lobby.webp)](https://chamber.gnt.network/play?world=lobby)
 
@@ -65,7 +65,11 @@ Open the same link in two tabs. Each tab gets its own player.
 | [GNT/1 and World SDK](packages/protocol) | Shared rules validate actions, costs, cooldowns and rewards. The host supplies storage, not direct database access to game code. |
 | [Physics](packages/physics) | The reference arena runs Rust/Rapier compiled to WebAssembly. The compiled module is included. |
 
-See the [wire protocol and scaling limits](docs/LIVE.md), [architecture](docs/ARCHITECTURE.md), [concept](docs/CONCEPT.md) and [roadmap](docs/ROADMAP.md).
+Core 1.0 is the standalone host, GNT/1 is the live protocol and World SDK 3 is the game rules contract. These are independent of the product milestones in the [roadmap](docs/ROADMAP.md). See the [wire protocol and scaling limits](docs/LIVE.md) and [architecture](docs/ARCHITECTURE.md).
+
+## Original Studio development stack
+
+The next two options run the original browser prototype, not the standalone game host or the managed portal. To join the multiplayer Studio scenes on Core, use [self-hosting](docs/SELF_HOST.md).
 
 ### Studio development with PostgreSQL
 
@@ -89,7 +93,7 @@ After installing dependencies, run `corepack pnpm dev:edge` to build the client,
 
 The Worker config uses a placeholder D1 ID. Use an isolated database and apply the migrations under `apps/worker/migrations` when configuring your own environment. Keep the prototype off the public internet until you implement authentication and world access checks. See [storage and server boundaries](docs/ARCHITECTURE.md).
 
-## Configuration
+## Studio development configuration
 
 Copy the example environment file when you want explicit local settings:
 
@@ -126,13 +130,14 @@ API host (omit `/api`). Check existing environment overrides before moving.
 Changing the hostname still requires DNS, TLS and routing changes. Browser
 preferences in local storage stay on the old origin.
 
-The current API is for local development. Keep it private, including the
+The Studio development API is for local development. Keep it private, including the
 development terminal (disabled by default, local opt-in via `CHAMBER_DEV_TERMINAL=1`). Public hosting requires authentication and isolation.
 
 ## Scripts
 
 | Command | Description |
 | --- | --- |
+| `corepack pnpm selfhost` | Build the game client and run the independent Rust + Node host on port 8800. |
 | `corepack pnpm live` | Build and run the guest lobby and Sundown Drive on port 8790. |
 | `corepack pnpm start` | Start the client and Node API together. |
 | `corepack pnpm dev:edge` | Run the Cloudflare variant locally. |
@@ -146,14 +151,15 @@ development terminal (disabled by default, local opt-in via `CHAMBER_DEV_TERMINA
 
 ## Project Docs
 
+- [Chamber Vision](docs/VISION.md) and [delivery roadmap](docs/ROADMAP.md)
+- [Independent hosting](docs/SELF_HOST.md) and [GNT/1 live protocol](docs/LIVE.md)
+- [Player and agent workflow](docs/ALPHA.md)
 - [Design system and screen atlas](design/chamber/README.md)
 - [Player and creator journeys](design/chamber/flows.md)
 - [World SDK and local Codex companion](docs/CREATOR.md)
 - [World MCP](apps/world-mcp/README.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Concept](docs/CONCEPT.md)
 - [Distribution and protocol](docs/DISTRIBUTION_AND_PROTOCOL.md)
-- [Roadmap](docs/ROADMAP.md)
 
 ## Contributing
 

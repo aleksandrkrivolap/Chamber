@@ -2,7 +2,7 @@
 
 [Interactive screen atlas](index.html) · [Journeys and acceptance checks](flows.md) · [Original key art](crossing.png)
 
-Open index.html directly. This is a public design study: sample people, locations, balances and deployments are fictional. Use the screen selector or follow the actions. Screenshots in screens/ are rendered from this same file. No account or network connection is needed.
+See [Chamber Vision](../../docs/VISION.md) for product principles and the [roadmap](../../docs/ROADMAP.md) for current capabilities. Open index.html directly. This is a public design study: sample people, locations, balances and deployments are fictional. Use the screen selector or follow the actions. Screenshots in screens/ are rendered from this same file. No account or network connection is needed.
 
 ## Visual language
 - A three-ribbed cutaway portal, open to the right, is the C. Keep an opening at least one stroke wide. At 24 px and below use the solid silhouette. Never use the operator name as the world's title.
