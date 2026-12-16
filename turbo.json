@@ -30,6 +30,7 @@
         "BRAND_NAME",
         "VITE_*",
         "DATABASE_URL",
+        "WORLD_ID",
         "CHAMBER_*",
         "OLLAMA_*"
       ]

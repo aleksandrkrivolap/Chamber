@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { Pool } from 'pg';
 import { starterFiles } from './files.js';
 
-export function postgres(connectionString) {
+export function postgres(connectionString, world = 'default') {
   const pool = new Pool({ connectionString });
   const schemaPath = new URL('./init.sql', import.meta.url);
   return {
@@ -12,6 +12,13 @@ export function postgres(connectionString) {
   };
 
   async function ensureSchema() {
+    if (!/^[\w-]{1,64}$/.test(world)) throw Error('Invalid Studio world');
+    // Existing, unbound databases belong to the original default world.
+    await pool.query('CREATE TABLE IF NOT EXISTS studio_binding(singleton boolean PRIMARY KEY CHECK(singleton), world text NOT NULL)');
+    await pool.query(`INSERT INTO studio_binding VALUES(true, CASE WHEN to_regclass('agents') IS NULL THEN $1 ELSE 'default' END)
+      ON CONFLICT DO NOTHING`, [world]);
+    const { rows } = await pool.query('SELECT world FROM studio_binding');
+    if (rows.length !== 1 || rows[0].world !== world) throw Error('Postgres belongs to another Studio world');
     const schema = await readFile(schemaPath, 'utf8');
     await pool.query(schema);
   }

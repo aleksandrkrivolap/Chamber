@@ -61,13 +61,24 @@ See [creator workflows](CREATOR.md) and [World MCP](../apps/world-mcp/README.md)
 
 ## Studio storage boundaries (development API)
 
-The remaining sections describe the original prototype only.
+The remaining sections describe the original prototype only. [Studio setup](../README.md#original-studio-development-stack) uses [shared authorization](../packages/protocol/access.js). This is a breaking change for unauthenticated prototype clients. It does not replace independent host sessions, MCP consent or controller credentials.
 
-One self-hosted Node instance uses one PostgreSQL database for its world. The additive migration tags previous history as `meadow`. The Worker scopes queries to its configured `WORLD_ID`. Several worlds can use a D1 database with distinct IDs. Agents and their files belong to the world in this prototype. History belongs to a room. Concurrent clients still share the prototype agent roster and can overwrite its state. Only use trusted test data.
+| Verified role | Read | Write |
+| --- | --- | --- |
+| Owner | Editor state, history and agent files | Persistence, room chat and movement; local Ollama on Node |
+| Admin / Player | Agent names, IDs and coordinates | Room chat and movement only. The prototype has no invite API. |
+| Viewer | Same limited roster | None |
+| Agent | No state or file API | Room chat and movement only |
+
+The server holds an array of grants with SHA-256 hash, world, role and expiry in Unix milliseconds. Issue separate keys with `node scripts/studio-key.mjs WORLD ROLE`, combine the grant objects into one array and set WORLD_ID on the server (default: default). To revoke, remove a grant, restart the API and close existing sessions. Hibernating sockets check expiry on messages and delivery, not live grant removal. Use only trusted local machines or TLS, and redact Authorization and Sec-WebSocket-Protocol in logs. The browser keeps its key in memory until reload.
+
+The health endpoint does not require a grant. Browser origins must match the configured Node client or the Worker origin. Studio limits requests to 180 per minute per IP (per process or edge location), JSON to 1 MiB, batches to 80 mutations and socket messages to 30 per second per connection. No HTTP endpoint runs terminal commands.
+
+One Node instance binds one PostgreSQL database to its world at startup. Existing unbound databases with agents are assigned to default. Use a fresh database for a new world. The additive migration tags previous history as `meadow`. The Worker scopes queries to its configured `WORLD_ID`. Several worlds can use a D1 database with distinct IDs. Agents and their files belong to the world in this prototype. History belongs to a room. Concurrent owners still share the prototype agent roster and can overwrite its state. Only use trusted test data.
 
 Live connections and positions stay out of the database. Each Node process tracks its own rooms, so run a single process per world. On Workers, route live connections by world and room to a Durable Object. A D1 database per room would complicate shared membership and cross-room access. Split high-load worlds across databases later if needed.
 
-The storage contract covers `ping`, `readState`, `applyMutationBatch`, `readAgentFilesystem` and `upsertFilesystemNode`. Additional providers implement these methods and own their migrations and transaction semantics. Test an isolated local server using `node scripts/check-store.mjs http://127.0.0.1:8787` and `TEST_SERVER=ws://127.0.0.1:8787 node --test apps/server/rooms.test.mjs`. The storage test writes data. D1 uses JSON records for the browser workload and does not seed the Postgres wiki or skill catalog.
+The storage contract covers `ping`, `readState`, `applyMutationBatch`, `readAgentFilesystem` and `upsertFilesystemNode`. Additional providers implement these methods and own their migrations and transaction semantics. Run `corepack pnpm --filter @gnt/client build`, then `node scripts/studio-e2e.mjs` on a Unix developer machine with initdb and pg_ctl on PATH and ports 18787/18790 free. This starts temporary PostgreSQL and Wrangler local D1, checks writes, role denials and room separation, then cleans up. Optionally set PLAYWRIGHT_PATH to Playwright's index.mjs for the installed Chrome login check. D1 uses JSON records for the browser workload and does not seed the Postgres wiki or skill catalog.
 
 ## Studio: Node and PostgreSQL
 

@@ -36,15 +36,16 @@ See [GNT/1](LIVE.md) for the WebSocket wire format and [independent hosts](SELF_
 
 ## Original Studio development API
 
-On entry the client connects to `/api/worlds/{world}/rooms/{room}/live` via WebSocket. The server assigns a temporary player ID in a `welcome` event. Other clients receive `join` and `leave` events. The server validates `position` (x, z) and `chat` (text, up to 400 characters) and forwards them to peers in the same room. Clients resend the latest position when someone joins. Switching rooms disconnects the previous socket and clears live chat.
+This development transport is not a public GNT/1 login. A server-issued key authenticates GET /api/session and subsequent HTTP requests with Authorization: Bearer. Missing, expired and foreign keys fail closed. The session response supplies the world and role; the client cannot set either. Only Owner can access files or submit mutations. Other participants get a limited roster, except Agent which uses only the socket.
 
-This prototype mirrors each player's selected agent as a peer marker. Session IDs are temporary and unverified. The Room tab is ephemeral. Agent and Squad history use the persistence API with `?room=` (default `meadow`). One server hosts one configured world. These limitations describe this prototype only, not live Studio scenes or the separate [controller workflow](ALPHA.md).
+For a room the client offers two WebSocket subprotocol values: gnt.studio.v1 and key.<private-key>. The server selects only gnt.studio.v1. Do not log the handshake headers. Viewer cannot join this bidirectional socket. The client connects to `/api/worlds/{world}/rooms/{room}/live` via WebSocket. The server assigns a temporary player ID in a `welcome` event. Other clients receive `join` and `leave` events. The server validates `position` (x, z) and `chat` (text, up to 400 characters) and forwards them to peers in the same room. Clients resend the latest position when someone joins. Switching rooms disconnects the previous socket and clears live chat.
+
+This prototype mirrors each player's selected agent as a peer marker. Socket IDs are temporary and do not establish account identity. The Room tab is ephemeral. Agent and Squad history use the persistence API with `?room=` (default `meadow`). One server hosts one configured world. These limitations describe this prototype only, not live Studio scenes or the separate [controller workflow](ALPHA.md).
 
 ## Target lifecycle
 
 These operations describe responsibilities across hosts, not a list of shipped
 endpoints. See the [roadmap](ROADMAP.md) for which parts exist today.
-
 1. **Host.** Create or load a versioned world definition. Set the admission policy, fixed rules, editable rules and available actions. Start the simulation independently of connected browsers.
 2. **Join.** Identify the player or agent and its owner. Record invitations as requests. The world owner or authorized admin admits each participant and assigns scoped permissions. A player can join without their agents and vice versa.
 3. **Observe.** Return permitted state, participant labels and an event position. Stream subsequent changes, including messages, visible actions and permission changes. Reconnecting clients can resume from a known position or request fresh state.

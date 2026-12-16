@@ -1,3 +1,4 @@
+import { studioSocket } from './studio';
 import { roomPath, type RoomEvent } from '@gnt/protocol';
 
 export type StudioFrame = {
@@ -19,7 +20,7 @@ export function connectRoom(base: string, world: string, room: string, receive: 
   let self = '';
 
   function open() {
-    socket = new WebSocket(url);
+    socket = hosted ? new WebSocket(url) : studioSocket(url);
     socket.onmessage = ({ data }) => {
       if (stopped) return;
       const event = JSON.parse(data);

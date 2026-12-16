@@ -138,7 +138,9 @@ The verification mechanism and trust between independent servers remain open des
 
 ### Who decides
 
-Roles belong to a world and can be combined. Owning an agent gives its player control over that agent. The host world still controls admission and permitted behavior.
+**Current baseline:** the host checks the verified principal against the requested world. Owner alone edits and releases source. Admin handles admission where supported, Player plays, Viewer sees a permitted projection, and Agent is a separately authorized participant. A label or client-supplied role never grants access. [Studio development keys](ARCHITECTURE.md#studio-storage-boundaries-development-api) are separate from operator credentials. Client code delivered for play is visible to players; private files and authoritative rules stay server-side.
+
+**Target governance:** roles belong to a world and can be combined. Owning an agent gives its player control over that agent. The host world still controls admission and permitted behavior.
 
 | Role | Responsibilities |
 | --- | --- |

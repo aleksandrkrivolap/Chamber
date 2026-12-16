@@ -5,7 +5,11 @@
   "compatibility_date": "2026-12-12",
   "workers_dev": false,
   "preview_urls": false,
+  "ratelimits": [
+    { "name": "STUDIO_LIMIT", "namespace_id": "7101", "simple": { "limit": 180, "period": 60 } }
+  ],
   "assets": {
+    "run_worker_first": ["/api/*", "/health"],
     "directory": "../client/dist",
     "binding": "ASSETS"
   },

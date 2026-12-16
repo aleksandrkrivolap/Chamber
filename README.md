@@ -72,9 +72,17 @@ Core 1.0 is the standalone host, GNT/1 is the live protocol and World SDK 3 is t
 
 The next two options run the original browser prototype, not the standalone game host or the managed portal. To join the multiplayer Studio scenes on Core, use [self-hosting](docs/SELF_HOST.md).
 
+Both development adapters require a world-scoped access key. Run
+`node scripts/studio-key.mjs default owner` locally. Put only the printed
+`CHAMBER_STUDIO_GRANTS` assignment in the ignored root `.env` (Node) or
+`apps/worker/.dev.vars` (Worker). Paste the separate private key into Studio.
+It expires after 24 hours. Never put a key in a VITE variable, URL or repository.
+See [roles and rotation](docs/ARCHITECTURE.md#studio-storage-boundaries-development-api).
+Without a grant the editor and room socket are closed.
+
 ### Studio development with PostgreSQL
 
-The original simulation rooms use a separate Node API and browser-side simulations. Use this setup for agent files, events, chat, snapshots and the local development terminal. For the multiplayer examples above, use `pnpm live` instead.
+The original simulation rooms use a separate Node API and browser-side simulations. Use this setup for agent files, events, chat and snapshots. For the multiplayer examples above, use `pnpm live` instead.
 
 Use Node 22.13+ with Corepack, and Docker for the default PostgreSQL server.
 
@@ -86,13 +94,13 @@ corepack pnpm db:up
 corepack pnpm start
 ```
 
-Open the URL Vite prints (usually http://localhost:5173) in two windows. Both automatically join the same world and room. The Node server listens on loopback by default. Use a trusted network only. To connect from other computers, set `CHAMBER_API_HOST` to a LAN interface and `VITE_API_BASE_URL` to its reachable HTTP origin including port 8787. Restart both processes.
+Open http://localhost:5173 and enter the key. The Node server and Compose database port default to loopback. For another Vite port set CHAMBER_STUDIO_ORIGIN to the exact client origin and restart Node.
 
 ### Studio development with Cloudflare
 
 After installing dependencies, run `corepack pnpm dev:edge` to build the client, apply local D1 migrations and start Workers Static Assets, the API and Durable Objects on http://localhost:8790. Leave `VITE_API_BASE_URL` unset. This path requires no PostgreSQL, cloud account or remote writes.
 
-The Worker config uses a placeholder D1 ID. Use an isolated database and apply the migrations under `apps/worker/migrations` when configuring your own environment. Keep the prototype off the public internet until you implement authentication and world access checks. See [storage and server boundaries](docs/ARCHITECTURE.md).
+The Worker config uses a placeholder D1 ID. Use an isolated database and apply the migrations under `apps/worker/migrations` when configuring your own environment. Keep this development stack private. See [storage and server boundaries](docs/ARCHITECTURE.md).
 
 ## Studio development configuration
 
@@ -108,7 +116,8 @@ Defaults:
 DATABASE_URL=postgres://chamber:chamber@localhost:55432/chamber
 CHAMBER_API_PORT=8787
 CHAMBER_API_HOST=127.0.0.1
-CHAMBER_DEV_TERMINAL=0
+CHAMBER_STUDIO_ORIGIN=http://localhost:5173
+CHAMBER_STUDIO_GRANTS=[]
 # Optional when the API runs on a different origin
 # VITE_API_BASE_URL=https://api.example.org
 ```
@@ -131,8 +140,8 @@ API host (omit `/api`). Check existing environment overrides before moving.
 Changing the hostname still requires DNS, TLS and routing changes. Browser
 preferences in local storage stay on the old origin.
 
-The Studio development API is for local development. Keep it private, including the
-development terminal (disabled by default, local opt-in via `CHAMBER_DEV_TERMINAL=1`). Public hosting requires authentication and isolation.
+The Studio API no longer exposes a terminal, even in development. Use your local shell.
+To test both adapters with disposable data, see [the Studio test procedure](docs/ARCHITECTURE.md#studio-storage-boundaries-development-api).
 
 ## Scripts
 

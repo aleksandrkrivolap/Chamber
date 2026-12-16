@@ -7,8 +7,8 @@ const id = crypto.randomUUID();
 const agent = { id, name:id, callsign:id, role:'Player', status:'Idle', selectedTool:'move',
   health:100, energy:80, position:{x:1,y:0,z:5} };
 async function api(path, body) {
-  const res = await fetch(new URL(path, base), body && { method:'POST', body:JSON.stringify(body),
-    headers:{'Content-Type':'application/json'} });
+  const res = await fetch(new URL(path, base), { method: body ? 'POST' : 'GET', body:JSON.stringify(body), redirect:'error',
+    headers:{Authorization:'Bearer '+process.env.STUDIO_TEST_KEY, 'Content-Type':'application/json'} });
   const text = await res.text();
   assert.ok(res.ok, path + ' ' + text.slice(0, 200));
   return JSON.parse(text);

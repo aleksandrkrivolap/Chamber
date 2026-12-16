@@ -9,6 +9,7 @@ version numbers for those components or a claim that product 1.0 is complete.
 
 | Available | Boundary | How to inspect it |
 | --- | --- | --- |
+| Scoped Studio credentials, server-side role checks, socket and upload limits | Development adapters only. No browser terminal. Live revocation of open sessions and delegated editing remain separate work. | [Run local authorization E2E](ARCHITECTURE.md#studio-storage-boundaries-development-api) |
 | Independent Rust host, SQLite, guest lobby and ten Studio scenes | Standalone native subset. Node compatibility still needed for Coast and advanced 3D modes. One trusted operator. | [Self-host and join twice](SELF_HOST.md) |
 | Shared Rust transitions, SDK 4 score programs and MCP compile_rule | Native and Wasm replay, two-player Gate Rush and restart tests. Not a general server scripting API. | [Run the checks](SELF_HOST.md#native-runtime) |
 | GNT/1 multiplayer and Worker adapter | Separate bodies per connection. One authority per simulation. Empty worlds can sleep. Neither continuous offline physics nor unlimited crowds. | [Frames and limits](LIVE.md) |

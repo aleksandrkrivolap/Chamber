@@ -7,10 +7,11 @@ import { attachRooms } from './rooms.mjs';
 import { roomPath } from '@gnt/protocol';
 
 test('room membership, presence, scoped chat and disconnect', {timeout: 8000}, async t => {
+  const key = process.env.STUDIO_TEST_KEY || '0'.repeat(64);
   let url = process.env.TEST_SERVER;
   if (!url) {
     const server = createServer();
-    const close = attachRooms(server);
+    const close = attachRooms(server, 'default', async () => ({grant:{role:'player',expires:Date.now()+10000}}));
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     t.after(() => { close(); server.close(); });
@@ -18,7 +19,7 @@ test('room membership, presence, scoped chat and disconnect', {timeout: 8000}, a
   }
   const read = async socket => JSON.parse((await once(socket, 'message'))[0]);
   async function join(room) {
-    const ws = new WebSocket(url + roomPath('default', room));
+    const ws = new WebSocket(url + roomPath('default', room), ['gnt.studio.v1', 'key.'+key]);
     t.after(() => ws.terminate());
     const welcome = await read(ws);
     assert.equal(welcome.type, 'welcome');

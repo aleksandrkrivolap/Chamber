@@ -1,3 +1,4 @@
+import { studioFetch, studioRole, studioWorld, studioBase as API_BASE_URL } from './studio';
 import * as THREE from 'three';
 import { liveScenery } from './release.js';
 import { connectRoom, type StudioFrame } from './room';
@@ -170,11 +171,6 @@ type PanelDragState = {
   moved: boolean;
 };
 
-type InspectedWorldObject = {
-  object: THREE.Object3D;
-  point: THREE.Vector3;
-  distance: number;
-};
 
 type PersistedAgentRow = {
   id: string;
@@ -223,7 +219,7 @@ const AGENT_MODEL_PREFABS = Array.from({ length: 10 }, (_, index) => `/models/Ag
 const hostedScene = document.body.dataset.scene;
 const hostedWorld = document.body.dataset.id;
 const hosted = !!hostedWorld && !!hostedScene;
-const STORAGE_NAMESPACE = hosted ? 'chamber.' + hostedWorld : 'chamber';
+const STORAGE_NAMESPACE = 'chamber.' + (hostedWorld || studioWorld);
 const LOCATION_STORAGE_KEY = `${STORAGE_NAMESPACE}.location.v1`;
 
 let agent: AgentState = {
@@ -391,7 +387,6 @@ const PORTAL_BASE_HEIGHT = 0.46;
 const PORTAL_CAP_RADIUS = 2.05;
 const PORTAL_CAP_APPROACH_RADIUS = PORTAL_CAP_RADIUS + 0.38;
 const PORTAL_CAP_HEIGHT = 0.67;
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:8787' : '')).replace(/\/+$/, '');
 const PERSISTENT_BATCH_INTERVAL_MS = 700;
 const PERSISTENT_BATCH_MAX_SIZE = 36;
 const pendingPersistentMutations: PersistentMutation[] = [];
@@ -464,8 +459,6 @@ let pointerInsideCanvas = false;
 const activeTouches = new Map<number, { x: number; y: number }>();
 let lastPinchDistance = 0;
 let selectedFilePath = '';
-let devTerminalEvents: EventSource | null = null;
-let devTerminalOutput = '';
 const moonCargoPods: MoonCargoPod[] = [];
 const moonAirlocks: MoonAirlock[] = [];
 const moonDomeBarriers: MoonDomeBarrier[] = [];
@@ -474,27 +467,6 @@ const runnerMotionObjects: THREE.Object3D[] = [];
 const runnerRockets: RunnerRocket[] = [];
 const simulationMotionObjects: THREE.Object3D[] = [];
 let runnerWinnerId: string | null = null;
-let inspectedObject: InspectedWorldObject | null = null;
-let devTerminalDrag:
-  | {
-      mode: 'move';
-      x: number;
-      y: number;
-      left: number;
-      top: number;
-    }
-  | null = null;
-let devTerminalResize:
-  | {
-      edge: string;
-      x: number;
-      y: number;
-      left: number;
-      top: number;
-      width: number;
-      height: number;
-    }
-  | null = null;
 const agentFileCache = new Map<string, AgentFilesystemNode[]>();
 let panelDrag: PanelDragState | null = null;
 let suppressNextChatToggleClick = false;
@@ -538,18 +510,6 @@ const chatTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.chat-
 const roomMenuToggleEl = document.querySelector<HTMLButtonElement>('#room-menu-toggle');
 const roomMenuEl = document.querySelector<HTMLElement>('#room-menu');
 const roomButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.room-button'));
-const devTerminalToggleEl = document.querySelector<HTMLButtonElement>('#dev-terminal-toggle');
-const devTerminalFloatingToggleEl = document.querySelector<HTMLButtonElement>('#dev-terminal-floating-toggle');
-const devTerminalPanelEl = document.querySelector<HTMLElement>('#dev-terminal-panel');
-const devTerminalHeaderEl = document.querySelector<HTMLElement>('#dev-terminal-header');
-const devTerminalCloseEl = document.querySelector<HTMLButtonElement>('#dev-terminal-close');
-const devTerminalStartEl = document.querySelector<HTMLButtonElement>('#dev-terminal-start');
-const devTerminalStopEl = document.querySelector<HTMLButtonElement>('#dev-terminal-stop');
-const devTerminalStatusEl = document.querySelector<HTMLElement>('#dev-terminal-status');
-const devTerminalOutputEl = document.querySelector<HTMLElement>('#dev-terminal-output');
-const devTerminalFormEl = document.querySelector<HTMLFormElement>('#dev-terminal-form');
-const devTerminalInputEl = document.querySelector<HTMLInputElement>('#dev-terminal-input');
-const devTerminalResizeHandles = Array.from(document.querySelectorAll<HTMLElement>('.dev-resize-handle'));
 
 if (!canvas) {
   throw new Error('Canvas #game was not found.');
@@ -595,7 +555,6 @@ const tempForward = new THREE.Vector3();
 const tempRight = new THREE.Vector3();
 const tempRotatedOffset = new THREE.Vector3();
 const tempLabelPosition = new THREE.Vector3();
-const tempInspectPosition = new THREE.Vector3();
 const tempSeparation = new THREE.Vector3();
 const tempNavigablePoint = new THREE.Vector3();
 const tempClearRoutePoint = new THREE.Vector3();
@@ -716,13 +675,6 @@ scanRing.rotation.x = -Math.PI / 2;
 scanRing.position.y = 0.08;
 worldGroup.add(scanRing);
 
-const objectInspectMarker = new THREE.Mesh(
-  new THREE.RingGeometry(0.65, 0.82, 64),
-  new THREE.MeshBasicMaterial({ color: 0x7bf4ff, transparent: true, opacity: 0.9, depthWrite: false }),
-);
-objectInspectMarker.rotation.x = -Math.PI / 2;
-objectInspectMarker.visible = false;
-worldGroup.add(objectInspectMarker);
 
 let agentObject = createAgentModel(agent, agentPalette[0], true);
 agent.position.y = getWalkableHeightAt(agent.position.x, agent.position.z);
@@ -827,30 +779,6 @@ closeAgentFilesButtonEl?.addEventListener('click', () => {
   setAgentFilesVisible(false);
 });
 
-devTerminalToggleEl?.addEventListener('click', () => {
-  setDevTerminalVisible(devTerminalPanelEl?.classList.contains('is-hidden') ?? true);
-});
-devTerminalFloatingToggleEl?.addEventListener('click', () => {
-  setDevTerminalVisible(devTerminalPanelEl?.classList.contains('is-hidden') ?? true);
-});
-devTerminalCloseEl?.addEventListener('click', () => {
-  setDevTerminalVisible(false);
-});
-devTerminalStartEl?.addEventListener('click', () => {
-  void startDevTerminal();
-});
-devTerminalStopEl?.addEventListener('click', () => {
-  void stopDevTerminal();
-});
-devTerminalFormEl?.addEventListener('submit', (event) => {
-  event.preventDefault();
-  void sendDevTerminalInput();
-});
-devTerminalHeaderEl?.addEventListener('pointerdown', startDevTerminalDrag);
-devTerminalResizeHandles.forEach((handle) => {
-  handle.addEventListener('pointerdown', startDevTerminalResize);
-});
-
 agentPanelHeaderEl?.addEventListener('pointerdown', (event) => startPanelDrag(event, agentPanelEl, AGENT_PANEL_POSITION_KEY));
 agentFilesHeaderEl?.addEventListener('pointerdown', (event) => startPanelDrag(event, agentFilesPanelEl, AGENT_FILES_PANEL_POSITION_KEY));
 chatPanelHeaderEl?.addEventListener('pointerdown', (event) => {
@@ -864,15 +792,9 @@ chatPanelEl?.addEventListener('pointerdown', (event) => {
   }
 });
 window.addEventListener('pointermove', dragPanel);
-window.addEventListener('pointermove', dragDevTerminal);
-window.addEventListener('pointermove', resizeDevTerminal);
 window.addEventListener('pointerup', stopPanelDrag);
-window.addEventListener('pointerup', stopDevTerminalDrag);
-window.addEventListener('pointerup', stopDevTerminalResize);
 window.addEventListener('pointercancel', stopPanelDrag);
-window.addEventListener('pointercancel', stopDevTerminalDrag);
-window.addEventListener('pointercancel', stopDevTerminalResize);
-window.addEventListener('pagehide', () => flushPersistentMutations(true));
+window.addEventListener('pagehide', () => flushPersistentMutations());
 window.addEventListener('pagehide', () => roomConnection?.close());
 if (hosted) window.addEventListener('room-chat-send', event => {
   roomConnection?.chat((event as CustomEvent<string>).detail);
@@ -882,10 +804,14 @@ window.addEventListener('pageshow', event => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
-    flushPersistentMutations(true);
+    flushPersistentMutations();
   }
 });
 
+if (!hosted && studioRole !== 'owner') {
+  for (const id of ['add-agent-button','delete-agent-button','agent-files-toggle','agent-files-panel'])
+    document.getElementById(id)?.remove();
+}
 addAgentButtonEl?.addEventListener('click', createNewAgent);
 deleteAgentButtonEl?.addEventListener('click', deleteSelectedAgent);
 renameAgentButtonEl?.addEventListener('click', renameSelectedAgent);
@@ -920,265 +846,9 @@ function hideAppLoader() {
   }, 780);
 }
 
-function setDevTerminalVisible(visible: boolean) {
-  devTerminalPanelEl?.classList.toggle('is-hidden', !visible);
-  if (visible) {
-    connectDevTerminalEvents();
-    void refreshDevTerminalStatus();
-    appendDevTerminalOutput('\n[inspect mode] Click world objects to identify them. Agent click-to-move is paused while Project Terminal is open.\n');
-    window.setTimeout(() => devTerminalInputEl?.focus(), 30);
-  } else {
-    clearInspectedWorldObject();
-  }
-}
-
 function setRoomMenuVisible(visible: boolean) {
   roomMenuEl?.classList.toggle('is-hidden', !visible);
   roomMenuToggleEl?.setAttribute('aria-expanded', String(visible));
-}
-
-function startDevTerminalDrag(event: PointerEvent) {
-  if (!devTerminalPanelEl || event.button !== 0 || event.target instanceof HTMLButtonElement) {
-    return;
-  }
-
-  const rect = devTerminalPanelEl.getBoundingClientRect();
-  devTerminalDrag = {
-    mode: 'move',
-    x: event.clientX,
-    y: event.clientY,
-    left: rect.left,
-    top: rect.top,
-  };
-  devTerminalHeaderEl?.setPointerCapture(event.pointerId);
-}
-
-function dragDevTerminal(event: PointerEvent) {
-  if (!devTerminalPanelEl || !devTerminalDrag) {
-    return;
-  }
-
-  const left = devTerminalDrag.left + event.clientX - devTerminalDrag.x;
-  const top = devTerminalDrag.top + event.clientY - devTerminalDrag.y;
-  placeDevTerminal(left, top);
-}
-
-function stopDevTerminalDrag() {
-  devTerminalDrag = null;
-}
-
-function startDevTerminalResize(event: PointerEvent) {
-  if (!devTerminalPanelEl || event.button !== 0) {
-    return;
-  }
-
-  event.preventDefault();
-  event.stopPropagation();
-  const handle = event.currentTarget as HTMLElement;
-  const rect = devTerminalPanelEl.getBoundingClientRect();
-  devTerminalResize = {
-    edge: handle.dataset.resizeEdge ?? '',
-    x: event.clientX,
-    y: event.clientY,
-    left: rect.left,
-    top: rect.top,
-    width: rect.width,
-    height: rect.height,
-  };
-  handle.setPointerCapture(event.pointerId);
-}
-
-function resizeDevTerminal(event: PointerEvent) {
-  if (!devTerminalPanelEl || !devTerminalResize) {
-    return;
-  }
-
-  const dx = event.clientX - devTerminalResize.x;
-  const dy = event.clientY - devTerminalResize.y;
-  const edge = devTerminalResize.edge;
-  let left = devTerminalResize.left;
-  let top = devTerminalResize.top;
-  let width = devTerminalResize.width;
-  let height = devTerminalResize.height;
-
-  if (edge.includes('e')) {
-    width = devTerminalResize.width + dx;
-  }
-  if (edge.includes('s')) {
-    height = devTerminalResize.height + dy;
-  }
-  if (edge.includes('w')) {
-    width = devTerminalResize.width - dx;
-    left = devTerminalResize.left + dx;
-  }
-  if (edge.includes('n')) {
-    height = devTerminalResize.height - dy;
-    top = devTerminalResize.top + dy;
-  }
-
-  placeDevTerminalFrame(left, top, width, height);
-}
-
-function stopDevTerminalResize() {
-  devTerminalResize = null;
-}
-
-function placeDevTerminal(left: number, top: number) {
-  if (!devTerminalPanelEl) {
-    return;
-  }
-
-  const rect = devTerminalPanelEl.getBoundingClientRect();
-  const clampedLeft = THREE.MathUtils.clamp(left, 12, Math.max(12, window.innerWidth - rect.width - 12));
-  const clampedTop = THREE.MathUtils.clamp(top, 12, Math.max(12, window.innerHeight - rect.height - 12));
-  devTerminalPanelEl.style.left = `${clampedLeft}px`;
-  devTerminalPanelEl.style.top = `${clampedTop}px`;
-  devTerminalPanelEl.style.right = 'auto';
-  devTerminalPanelEl.style.bottom = 'auto';
-  devTerminalPanelEl.style.transform = 'none';
-}
-
-function placeDevTerminalFrame(left: number, top: number, width: number, height: number) {
-  if (!devTerminalPanelEl) {
-    return;
-  }
-
-  const minWidth = Math.min(220, window.innerWidth - 24);
-  const minHeight = 184;
-  const maxWidth = window.innerWidth - 24;
-  const maxHeight = window.innerHeight - 24;
-  const clampedWidth = THREE.MathUtils.clamp(width, minWidth, maxWidth);
-  const clampedHeight = THREE.MathUtils.clamp(height, minHeight, maxHeight);
-  const clampedLeft = THREE.MathUtils.clamp(left, 12, Math.max(12, window.innerWidth - clampedWidth - 12));
-  const clampedTop = THREE.MathUtils.clamp(top, 12, Math.max(12, window.innerHeight - clampedHeight - 12));
-
-  devTerminalPanelEl.style.left = `${clampedLeft}px`;
-  devTerminalPanelEl.style.top = `${clampedTop}px`;
-  devTerminalPanelEl.style.width = `${clampedWidth}px`;
-  devTerminalPanelEl.style.height = `${clampedHeight}px`;
-  devTerminalPanelEl.style.right = 'auto';
-  devTerminalPanelEl.style.bottom = 'auto';
-  devTerminalPanelEl.style.transform = 'none';
-}
-
-function connectDevTerminalEvents() {
-  if (devTerminalEvents) {
-    return;
-  }
-
-  devTerminalEvents = new EventSource(`${API_BASE_URL}/api/dev-terminal/events`);
-  devTerminalEvents.addEventListener('status', (event) => {
-    const data = parseTerminalEvent(event);
-    renderDevTerminalStatus(data.running ? `Running: ${data.command ?? 'terminal'}` : 'Ready');
-  });
-  devTerminalEvents.addEventListener('ready', (event) => {
-    const data = parseTerminalEvent(event);
-    renderDevTerminalStatus(`Running: ${data.command ?? 'terminal'}`);
-  });
-  devTerminalEvents.addEventListener('output', (event) => {
-    const data = parseTerminalEvent(event);
-    appendDevTerminalOutput(typeof data.text === 'string' ? data.text : '');
-  });
-  devTerminalEvents.addEventListener('error', (event) => {
-    const data = parseTerminalEvent(event);
-    appendDevTerminalOutput(`\n[terminal error] ${data.message ?? 'unknown error'}\n`);
-  });
-  devTerminalEvents.addEventListener('exit', (event) => {
-    const data = parseTerminalEvent(event);
-    renderDevTerminalStatus(`Exited: ${data.code ?? 0}`);
-  });
-  devTerminalEvents.onerror = () => {
-    renderDevTerminalStatus('Disconnected');
-  };
-}
-
-function parseTerminalEvent(event: Event) {
-  const message = event as MessageEvent<string>;
-  try {
-    return JSON.parse(message.data) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
-}
-
-async function refreshDevTerminalStatus() {
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/dev-terminal/status`);
-    const status = await response.json() as { running?: boolean; command?: string; enabled?: boolean };
-    if (status.enabled === false) {
-      renderDevTerminalStatus('Disabled');
-      return;
-    }
-    renderDevTerminalStatus(status.running ? `Running: ${status.command ?? 'terminal'}` : 'Ready');
-  } catch {
-    renderDevTerminalStatus('Disconnected');
-  }
-}
-
-async function startDevTerminal() {
-  connectDevTerminalEvents();
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/dev-terminal/start`, { method: 'POST' });
-    const result = await response.json() as { ok?: boolean; error?: string; command?: string };
-    if (!result.ok) {
-      appendDevTerminalOutput(`[connect failed] ${result.error ?? 'unknown error'}\n`);
-      return;
-    }
-    renderDevTerminalStatus('Ready: codex exec');
-  } catch (error) {
-    appendDevTerminalOutput(`[connect failed] ${error instanceof Error ? error.message : String(error)}\n`);
-  }
-}
-
-async function stopDevTerminal() {
-  try {
-    await fetch(`${API_BASE_URL}/api/dev-terminal/stop`, { method: 'POST' });
-    renderDevTerminalStatus('Stopping');
-  } catch (error) {
-    appendDevTerminalOutput(`[stop failed] ${error instanceof Error ? error.message : String(error)}\n`);
-  }
-}
-
-async function sendDevTerminalInput() {
-  const input = devTerminalInputEl?.value ?? '';
-  if (!input) {
-    return;
-  }
-
-  devTerminalInputEl!.value = '';
-  appendDevTerminalOutput(`\n> ${input}\n`);
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/dev-terminal/input`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ input }),
-    });
-    const result = await response.json() as { ok?: boolean; error?: string };
-    if (!result.ok) {
-      appendDevTerminalOutput(`[input failed] ${result.error ?? 'terminal is not running'}\n`);
-    }
-  } catch (error) {
-    appendDevTerminalOutput(`[input failed] ${error instanceof Error ? error.message : String(error)}\n`);
-  }
-}
-
-function renderDevTerminalStatus(text: string) {
-  if (devTerminalStatusEl) {
-    devTerminalStatusEl.textContent = text;
-  }
-}
-
-function appendDevTerminalOutput(text: string) {
-  if (!text || !devTerminalOutputEl) {
-    return;
-  }
-
-  devTerminalOutput += text;
-  if (devTerminalOutput.length > 50000) {
-    devTerminalOutput = devTerminalOutput.slice(-50000);
-  }
-  devTerminalOutputEl.textContent = devTerminalOutput;
-  devTerminalOutputEl.scrollTop = devTerminalOutputEl.scrollHeight;
 }
 
 function createAgentModel(agentState: AgentState, color: number, useAsset = false) {
@@ -1682,7 +1352,8 @@ function joinLocation(location: LocationId) {
   roomConnection?.close();
   roomChat.length = 0;
   if (activeChannel === 'room') renderChat();
-  roomConnection = connectRoom(API_BASE_URL, hostedWorld || import.meta.env.VITE_WORLD_ID || 'default', location, receiveRoomEvent, () => {
+  if (!hosted && studioRole === 'viewer') return;
+  roomConnection = connectRoom(API_BASE_URL, hostedWorld || studioWorld, location, receiveRoomEvent, () => {
     peers.forEach((_, id) => removePeer(id));
     receivedFrame = false;
     const status = document.getElementById('status');
@@ -1704,7 +1375,7 @@ function applyLocation(location: LocationId) {
     flushPersistentMutations();
     chatMessages.length = 0;
     renderChat();
-    void hydrateRoomHistory(location);
+    if (studioRole === 'owner') void hydrateRoomHistory(location);
   }
   activeLocation = location;
   joinLocation(location);
@@ -6450,12 +6121,6 @@ function updateEffects(delta: number) {
     moveMarkerPulseRing.visible = false;
   }
 
-  if (objectInspectMarker.visible) {
-    objectInspectMarker.rotation.z += delta * 2.8;
-    objectInspectMarker.scale.setScalar(0.92 + Math.sin(clock.elapsedTime * 5.6) * 0.08);
-    const material = objectInspectMarker.material as THREE.MeshBasicMaterial;
-    material.opacity = 0.68 + Math.sin(clock.elapsedTime * 4.8) * 0.18;
-  }
 }
 
 function setMoveMarkerPosition(position: Position, triggerPulse = false) {
@@ -7034,12 +6699,6 @@ function handlePointerUp(event: PointerEvent) {
     return;
   }
 
-  if (isDevTerminalInspectMode()) {
-    if (button === 0 || event.pointerType === 'touch') {
-      inspectWorldObjectAt(event);
-      return;
-    }
-  }
 
   if (button === 0 || event.pointerType === 'touch') {
     const hitAgent = getHitAgent(event);
@@ -7246,73 +6905,6 @@ function getHitAgent(event: PointerEvent) {
   }
 
   return agents.find((item) => item.id === hits[0].agentId) ?? null;
-}
-
-function isDevTerminalInspectMode() {
-  return Boolean(devTerminalPanelEl && !devTerminalPanelEl.classList.contains('is-hidden'));
-}
-
-function inspectWorldObjectAt(event: PointerEvent) {
-  pointer.x = (event.clientX / gameCanvas.clientWidth) * 2 - 1;
-  pointer.y = -(event.clientY / gameCanvas.clientHeight) * 2 + 1;
-  raycaster.setFromCamera(pointer, camera);
-
-  const intersections = raycaster
-    .intersectObjects(environmentGroup.children, true)
-    .filter((hit) => hit.object.visible && hit.object !== floor && hit.object !== grassNoise);
-
-  if (!intersections[0]) {
-    clearInspectedWorldObject();
-    appendDevTerminalOutput('[inspect] No world object hit.\n');
-    return;
-  }
-
-  const hit = intersections[0];
-  inspectedObject = {
-    object: hit.object,
-    point: hit.point.clone(),
-    distance: hit.distance,
-  };
-  objectInspectMarker.position.set(hit.point.x, hit.point.y + 0.08, hit.point.z);
-  objectInspectMarker.visible = true;
-  appendDevTerminalOutput(`${formatInspectedObject(hit.object, hit.point, hit.distance)}\n`);
-}
-
-function clearInspectedWorldObject() {
-  inspectedObject = null;
-  objectInspectMarker.visible = false;
-}
-
-function formatInspectedObject(object: THREE.Object3D, point: THREE.Vector3, distance: number) {
-  const chain = getObjectNameChain(object);
-  const geometry = object instanceof THREE.Mesh && object.geometry ? object.geometry.type : object.type;
-  return [
-    '[inspect]',
-    `object: ${object.name || '(unnamed)'}`,
-    `chain: ${chain}`,
-    `type: ${object.type}`,
-    `geometry: ${geometry}`,
-    `worldPoint: ${formatVector3(point)}`,
-    `objectWorldPosition: ${formatVector3(object.getWorldPosition(tempInspectPosition))}`,
-    `distance: ${distance.toFixed(2)}`,
-  ].join('\n');
-}
-
-function getObjectNameChain(object: THREE.Object3D) {
-  const names: string[] = [];
-  let current: THREE.Object3D | null = object;
-  while (current && current !== scene) {
-    if (current.name) {
-      names.unshift(current.name);
-    }
-    current = current.parent;
-  }
-
-  return names.length > 0 ? names.join(' > ') : '(unnamed hierarchy)';
-}
-
-function formatVector3(vector: THREE.Vector3) {
-  return `(${vector.x.toFixed(2)}, ${vector.y.toFixed(2)}, ${vector.z.toFixed(2)})`;
 }
 
 function issueMove(targetAgent: AgentState, point: THREE.Vector3, source: MoveSource = 'user') {
@@ -7884,7 +7476,7 @@ function persistCameraStateThrottled() {
 async function hydrateRoomHistory(location: LocationId) {
   const version = ++historyVersion;
   try {
-    const response = await fetch(`${API_BASE_URL}/api/state?room=${location}`);
+    const response = await studioFetch(`${API_BASE_URL}/api/state?room=${location}`);
     if (!response.ok) return;
     const state = await response.json();
     if (version === historyVersion && !chatMessages.length && state.messages?.length) hydrateMessages(state.messages);
@@ -7894,9 +7486,10 @@ async function hydrateRoomHistory(location: LocationId) {
 }
 
 async function hydratePersistentState() {
+  if (hosted || studioRole === 'agent') return;
   const version = historyVersion;
   try {
-    const response = await fetch(`${API_BASE_URL}/api/state?room=${activeLocation}`);
+    const response = await studioFetch(`${API_BASE_URL}/api/state?room=${activeLocation}`);
     if (!response.ok) {
       throw new Error(`State request failed: ${response.status}`);
     }
@@ -8000,19 +7593,19 @@ function agentFromPersistedRow(row: PersistedAgentRow): AgentState {
     id: row.id,
     agentTypeId: row.agent_type_id ?? 'field-operator',
     name: row.name,
-    callsign: row.callsign,
-    role: row.role,
+    callsign: row.callsign ?? row.name,
+    role: row.role ?? 'Player',
     summary: row.summary ?? '',
-    health: row.health,
-    energy: row.energy,
-    status: row.status,
+    health: row.health ?? 100,
+    energy: row.energy ?? 100,
+    status: row.status ?? 'Idle',
     position: {
       x: row.position_x,
       y: row.position_y,
       z: row.position_z,
     },
     destination: null,
-    selectedTool: row.selected_tool,
+    selectedTool: row.selected_tool ?? 'move',
     profile: row.profile ?? {},
     memory: row.memory ?? {},
   };
@@ -8185,11 +7778,11 @@ function updateAgentLabel(agentState: AgentState) {
 }
 
 async function loadAgentFilesystem(agentId: string) {
-  if (hosted) return;
+  if (hosted || studioRole !== 'owner') return;
   renderAgentFilesystem(agentId, true);
 
   try {
-    const response = await fetch(`${API_BASE_URL}/api/agents/${encodeURIComponent(agentId)}/fs`);
+    const response = await studioFetch(`${API_BASE_URL}/api/agents/${encodeURIComponent(agentId)}/fs`);
     if (!response.ok) {
       throw new Error(`Filesystem request failed: ${response.status}`);
     }
@@ -8290,7 +7883,8 @@ async function saveSelectedAgentFile() {
     },
   };
 
-  await fetch(`${API_BASE_URL}/api/fs/upsert`, {
+  if (studioRole !== 'owner') return;
+  await studioFetch(`${API_BASE_URL}/api/fs/upsert`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -8407,7 +8001,7 @@ function serializeAgent(agentState = agent) {
 }
 
 function postPersistent(path: string, body: Record<string, unknown>) {
-  if (hosted) return;
+  if (hosted || studioRole !== 'owner') return;
   queuePersistentMutation(path, body);
 }
 
@@ -8435,7 +8029,7 @@ function queuePersistentMutation(path: string, body: Record<string, unknown>) {
   }
 }
 
-function flushPersistentMutations(useBeacon = false) {
+function flushPersistentMutations() {
   if (persistentFlushTimer !== null) {
     window.clearTimeout(persistentFlushTimer);
     persistentFlushTimer = null;
@@ -8452,14 +8046,8 @@ function flushPersistentMutations(useBeacon = false) {
   }
 
   const payload = JSON.stringify({ mutations });
-  if (useBeacon && navigator.sendBeacon) {
-    const sent = navigator.sendBeacon(`${API_BASE_URL}/api/sync/batch?room=${activeLocation}`, new Blob([payload], { type: 'application/json' }));
-    if (sent) {
-      return;
-    }
-  }
 
-  void fetch(`${API_BASE_URL}/api/sync/batch?room=${activeLocation}`, {
+  void studioFetch(`${API_BASE_URL}/api/sync/batch?room=${activeLocation}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
