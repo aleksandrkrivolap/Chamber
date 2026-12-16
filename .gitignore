@@ -16,4 +16,9 @@ __pycache__/
 *.pyc
 target/
 .chamber/
+.chamber-native/
+owner.json
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
 wrangler.production.jsonc

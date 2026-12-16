@@ -8,9 +8,3 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 rapier2d = { version = "0.22", features = ["enhanced-determinism"] }
-
-[profile.release]
-opt-level = "s"
-lto = true
-panic = "abort"
-strip = true

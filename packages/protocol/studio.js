@@ -27,11 +27,19 @@ export function studioInput(p, room, data, now) {
   p.started ??= now;
 }
 
-export function studioTick(bodies, room, elapsed, dt, release, finish, checkpoint) {
+export function studioTick(bodies, room, elapsed, dt, release, finish, checkpoint, core) {
   const players = [];
   for (const p of bodies.values()) {
     const moving = !!p.target;
-    const result = stepPlayer(p, room, elapsed, dt * (release?.manifest.speed ?? 100) / 100);
+    const delta=dt * (release?.manifest.speed ?? 100) / 100;
+    let result;
+    if(core){
+      const motion=core({op:'motion',x:p.x,z:p.z,target:p.target?[p.target.x,p.target.z]:null,
+        runner:room==='runner',elapsed,dt:delta});
+      p.x=motion.x;p.z=motion.z;
+      if(!motion.target)p.target=null;
+      result=motion.result;
+    }else result=stepPlayer(p,room,elapsed,delta);
     if (result || (moving && !p.target && p.agent)) finish(p, result);
     if (result) {
       if (p.socket?.readyState === 1) p.socket.send(JSON.stringify({type: result}));

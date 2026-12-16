@@ -17,7 +17,15 @@ function rule(r, pickup=false){
 }
 export function serverSpec(files) {
   if(!Object.hasOwn(files,'server.json'))return null;
-  const s=JSON.parse(files['server.json']);
+  const def=JSON.parse(files['server.json']);
+  const v4=def?.sdk===4;
+  if(v4&&(!fields(def,['sdk','actions','programs','race'])||!object(def.programs)||
+    !Object.keys(def.programs).length||Object.keys(def.programs).length>8||
+    !Object.entries(def.programs).every(([k,hex])=>key(k)&&typeof hex==='string'&&
+      hex.length<=8192&&/^0061736d01000000(?:[a-f0-9]{2})+$/.test(hex)&&
+      (def.race?k==='finish':Object.hasOwn(def.actions??{},k)))))
+    throw Error('Invalid SDK 4 program');
+  const s=v4?{sdk:3,actions:def.actions,race:def.race}:def;
   if(!fields(s,['sdk','harvest','actions','automatic','agents','sites','pickupSeconds','mode','race']) || s.sdk!==3 ||
     (s.race!==undefined && (!fields(s,['sdk','actions','race']) || Object.hasOwn(files,'world.json') ||
       !fields(s.actions,[]) || !fields(s.race,['gates','countdownMs']) ||
@@ -42,7 +50,7 @@ export function serverSpec(files) {
           (Object.keys(r.cost??{}).length || Object.keys(r.spendShared??{}).length);
       }))))
     throw Error('Invalid server.json. Check SDK 3 rules in SDK.md.');
-  return s;
+  return def;
 }
 
 const contains=(bag,needs)=>Object.entries(needs??{}).every(([k,n])=>(bag[k]??0)>=n);
@@ -56,7 +64,8 @@ function change(bag,delta,sign=1){
 
 // One instance per world. The storage adapter must commit synchronously or throw.
 export class Game {
-  constructor(spec,store){
+  constructor(spec,store,core){
+    this.core=core;
     this.spec=spec;
     this.store=store;
     this.shared=store.load('shared')??{};
@@ -89,7 +98,7 @@ export class Game {
     if(!key(name)||this.auto.has(name)||!Object.hasOwn(this.spec.actions,name))return false;
     const r=this.spec.actions[name];
     if(r.near && !(Math.hypot(x-r.near[0],z-r.near[1])<=r.near[2]))return false;
-    return this.apply(id,r,name,now);
+    return this.apply(id,r,name,now,undefined,[x,z]);
   }
   // Prefer the first affordable recipe at a station. A failed capped recipe
   // falls through without charging. All bodies of one account share the delay.
@@ -117,7 +126,18 @@ export class Game {
     }
     return goals;
   }
-  apply(id,r,name,now,world){
+  apply(id,r,name,now,world,position){
+    const program=this.spec.programs?.[name??'finish'];
+    if(this.core){
+      const result=this.core({op:'apply',player:this.player(id),shared:this.shared,rule:r,name,now,program,position});
+      if(!result)return false;
+      const {player,shared}=result;
+      this.store.commit('player:'+id,player,r.shared||r.spendShared||program?shared:null,world);
+      this.online.set(id,player);
+      this.shared=shared;
+      return true;
+    }
+    if(program)return false;
     const old=this.player(id);
     if((name && (old.completed[name] || old.until[name]>now)) ||
         old.xp<(r.requiresXp??0) || !contains(this.shared,r.requiresShared) ||

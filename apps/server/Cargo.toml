@@ -2,10 +2,11 @@
 name = "chamber-host"
 version = "1.0.0"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.86"
 publish = false
 
 [dependencies]
+chamber-core = { path = "../../packages/core" }
 arena = { path = "../../packages/physics" }
 axum = { version = "0.8", features = ["ws"] }
 tokio = { version = "1", features = ["full"] }

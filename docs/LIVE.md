@@ -12,7 +12,11 @@ The Wasm module is checked in to keep the game runnable without a Rust toolchain
 ```sh
 rustup target add wasm32-unknown-unknown
 RUSTFLAGS="--remap-path-prefix=$HOME=/build" cargo build --locked --manifest-path packages/physics/Cargo.toml --target wasm32-unknown-unknown --release
-cp packages/physics/target/wasm32-unknown-unknown/release/arena.wasm packages/protocol/arena.wasm
+cp target/wasm32-unknown-unknown/release/arena.wasm packages/protocol/arena.wasm
+RUSTFLAGS="--remap-path-prefix=$HOME=/build" cargo build -p chamber-core --locked --target wasm32-unknown-unknown --profile wasm --lib
+cp target/wasm32-unknown-unknown/wasm/chamber_core.wasm packages/protocol/core.wasm
+cargo build --release --locked -p chamber-core
+node scripts/check-core.mjs
 corepack pnpm test
 corepack pnpm build:live
 ```

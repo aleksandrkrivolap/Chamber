@@ -6,6 +6,7 @@ import {Coast} from '../coast/runtime.js';
 import {Arena,HZ} from '../../packages/protocol/arena.js';
 import {serverSpec,Game} from '../../packages/protocol/game.js';
 import {worldSpec} from '../../packages/protocol/world.js';
+import {core} from '../../packages/protocol/node-core.js';
 import {runtimeRelease} from '../../packages/protocol/project.js';
 import {motor} from './motor.mjs';
 import {owners} from './owner.mjs';
@@ -61,7 +62,7 @@ function open(id,live){
      const checkpoint=now-saved>=15000;
      studioTick(players,id,(now-epoch)/1000,Math.min(.08,(now-last)/1000),null,(_,result)=>{
        if(result==='finish')put('finishes',(load('finishes')??0)+1);
-     },checkpoint?save:undefined);
+     },checkpoint?save:undefined,core);
      if(checkpoint)saved=now;
      last=now;
    },close(){for(const p of players.values())save(p);db.close()}};
@@ -80,7 +81,7 @@ function open(id,live){
    const files=release.manifest.project??{},spec=serverSpec(files),physics=worldSpec(files);
    if(spec?.mode==='relay'&&arena.players.size>6||spec?.mode==='orbit'&&arena.players.size>24)throw Error('Room too full');
    const sim=physics?motor(physics):new Arena(wasm).sim;
-   const game=spec?new Game(spec,store):null;
+   const game=spec?new Game(spec,store,core):null;
    try{
      if(physics){sim.spawn(9999,0,0);sim.remove(9999)}
      arena.switchSimulation(sim);

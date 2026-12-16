@@ -4,6 +4,8 @@ import {init,parse} from 'es-module-lexer';
 import {validProject,moduleName,maxModules,maxProjectBytes} from '../../packages/protocol/project.js';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {core} from '../../packages/protocol/node-core.js';
+import {serverSpec} from '../../packages/protocol/game.js';
 export const hash=text=>createHash('sha256').update(text).digest('hex');
 export const fingerprint=files=>hash(JSON.stringify(Object.entries(files).sort(([a],[b])=>a.localeCompare(b))));
 
@@ -15,7 +17,7 @@ export async function analyze(root,options={}){
     return {
       compatible:true, protocol:'gnt/1', entry:options.entry??'scene.js',
       adapter:browser?'browser-positions':'sdk', files:Object.keys(files),
-      serverRules:rules?{mode:rules.race?'race':rules.mode??null,actions:Object.keys(rules.actions??{})}:null,
+      serverRules:rules?{sdk:rules.sdk,mode:rules.race?'race':rules.mode??null,actions:Object.keys(rules.actions??{}),programs:Object.keys(rules.programs??{})}:null,
       playtested:false,
       next:browser?'Check network.sync usage. Peer positions do not validate scores or race results. Port authoritative actions to the SDK before claiming shared rules.'
         :'Check server actions, private progress and shared events on two independent clients before release.'
@@ -80,5 +82,7 @@ export async function project(root,{entry='scene.js',width=20,length=30,include=
     files['world.json']??=JSON.stringify({sdk:2,assets:'none',rules:{walk:12,acceleration:80,braking:90},colliders:[]});
   }
   if(!validProject(files))throw Error('Invalid SDK project: check JSON rules, 96 files and 512 KiB maximum.');
+  for(const program of Object.values(serverSpec(files)?.programs??{}))
+    if(!core({op:'check',program}))throw Error('Invalid SDK 4 program, trap or budget exceeded');
   return files;
 }

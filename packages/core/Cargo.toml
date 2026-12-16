@@ -1,0 +1,17 @@
+[package]
+name = "chamber-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wasmi = { version = "=2.0.6", default-features = false, features = ["std","stable","validate","portable-dispatch","prefer-btree-collections"] }
+wasmparser = { version = "0.228", default-features = false }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wat = { version = "=1.228.0", default-features = false }

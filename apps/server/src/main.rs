@@ -1,5 +1,7 @@
 mod bridge;
 mod lobby;
+mod native;
+include!(concat!(env!("OUT_DIR"), "/assets.rs"));
 use axum::{
     extract::{
         ws::{Message, Utf8Bytes, WebSocket},
@@ -35,6 +37,7 @@ use uuid::Uuid;
 
 type Peer = mpsc::Sender<Utf8Bytes>;
 enum Event {
+    Release(Value, std::sync::mpsc::Sender<()>),
     Join(u64, Peer, String),
     Leave(u64),
     Input(u64, String),
@@ -42,9 +45,27 @@ enum Event {
 struct Host {
     origin: String,
     lobby: mpsc::Sender<Event>,
-    sdk: bridge::Bridge,
+    sdk: Backend,
     clients: Arc<Semaphore>,
     next: AtomicU64,
+}
+enum Backend {
+    Native(native::Native),
+    Compatibility(bridge::Bridge),
+}
+impl Backend {
+    async fn call(&self, v: Value) -> Result<Value, ()> {
+        match self {
+            Self::Native(n) => n.call(v).await,
+            Self::Compatibility(b) => b.call(v).await,
+        }
+    }
+    async fn play(&self, s: WebSocket, id: u64, w: String, key: String) {
+        match self {
+            Self::Native(n) => n.play(s, id, w, key).await,
+            Self::Compatibility(b) => b.play(s, id, w, key).await,
+        }
+    }
 }
 type Shared = Arc<Host>;
 fn error(code: StatusCode) -> Response {
@@ -141,7 +162,7 @@ async fn upgrade(
     };
     let session = token(&h).map(digest).unwrap_or_default();
     if world != "lobby"
-        && world != "coast"
+        && (world != "coast" || matches!(s.sdk, Backend::Native(_)))
         && (session.is_empty()
             || !s
                 .sdk
@@ -192,7 +213,7 @@ async fn drive(socket: WebSocket, id: u64, tx: mpsc::Sender<Event>, identity: St
 }
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let addr: SocketAddr = env::var("CHAMBER_BIND")
         .unwrap_or_else(|_| "127.0.0.1:8800".into())
         .parse()?;
@@ -212,25 +233,32 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let data = PathBuf::from(env::var("CHAMBER_DATA").unwrap_or_else(|_| ".chamber".into()));
     std::fs::create_dir_all(&data)?;
     let data = std::fs::canonicalize(data)?;
+    let compatibility = env::var("CHAMBER_COMPAT").as_deref() == Ok("1");
     let root = env::var_os("CHAMBER_SERVER_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")))
-        .canonicalize()?;
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")));
     let dist = root.join("../client/dist-live");
-    if !dist.join("index.html").exists() || data.starts_with(dist.canonicalize()?) {
+    if compatibility
+        && (!dist.join("index.html").exists() || data.starts_with(dist.canonicalize()?))
+        || !compatibility && asset("/index.html").is_none()
+    {
         return Err("build:live first and store data outside dist-live".into());
     }
     let state = Arc::new(Host {
         origin: origin.clone(),
         lobby: lobby::start(&data.join("arena.sqlite"))?,
-        sdk: bridge::Bridge::start(&root, &data, &origin).await?,
+        sdk: if compatibility {
+            Backend::Compatibility(bridge::Bridge::start(&root, &data, &origin).await?)
+        } else {
+            Backend::Native(native::Native::start(&data, &origin)?)
+        },
         clients: Arc::new(Semaphore::new(512)),
         next: AtomicU64::new(1),
     });
     let app = Router::new()
         .route(
             "/health",
-            get(|| async { Json(json!({"protocol":"gnt/1","hz":30,"runtime":"rust"})) }),
+            get(move || async move { Json(json!({"protocol":"gnt/1","hz":30,"runtime":if compatibility{"rust+node"}else{"rust"},"sdk":[3,4]})) }),
         )
         .route("/.well-known/gnt", get(api))
         .route("/v1/resolve/{world}", get(api))
@@ -238,8 +266,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/v1/live/{world}", get(upgrade))
         .route("/v1/environment", post(api))
         .route("/v1/creator/{action}", post(api))
-        .route("/v1/join", post(api))
-        .route_service(
+        .route("/v1/join", post(api));
+    let app = if compatibility {
+        app.route_service(
             "/environment-three.js",
             ServeFile::new(root.join("../client/node_modules/three/build/three.module.min.js")),
         )
@@ -249,6 +278,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             ServeFile::new(root.join("../client/public/models/AgentPrefab01.glb")),
         )
         .fallback_service(ServeDir::new(dist))
+    } else {
+        app.fallback(get(|uri: Uri| async move {
+            let path = match uri.path() {
+                "/" | "/play" => "/index.html",
+                p => p,
+            };
+            match asset(path) {
+                Some((mime, bytes)) => ([("content-type", mime)], bytes).into_response(),
+                None => error(StatusCode::NOT_FOUND),
+            }
+        }))
+    };
+    let app = app
         .layer(DefaultBodyLimit::max(600 * 1024))
         .with_state(state);
     println!("Chamber listening at {origin}");

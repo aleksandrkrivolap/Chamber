@@ -4,7 +4,7 @@ Use this path for the independent engine described in [Chamber Vision](VISION.md
 You can play and publish your own files without a managed account or AI service.
 The [managed controller workflow](ALPHA.md) is separate.
 
-Use Node 22.13+, Corepack, Rust 1.85.1+ and a C toolchain. Install once with
+Use Node 22.13+, Corepack, rustup (pinned toolchain) and a C toolchain. Install once with
 `corepack pnpm install --frozen-lockfile`, then run `corepack pnpm selfhost` from
 the checkout. The first build fetches dependencies. Runtime does not require a
 cloud service. Keep the checkout, node_modules and dist-live alongside the server.
@@ -17,6 +17,39 @@ If relocating a built binary, set CHAMBER_SERVER_DIR to the absolute apps/server
 | Node SDK process | Bounded private pipe, shared SDK rules, host-owned Rapier 3D, city and ten Studio simulations. No user module execution on the server. |
 | SQLite | Native lobby checkpoint, catalog with grants to browser sessions, separate progress files per SDK world |
 | Client | Three.js; custom releases run in an opaque iframe. Only the player build is sent; server.json stays on the host. |
+
+## Native runtime
+
+Use a **separate data directory**: `CHAMBER_DATA=.chamber-native corepack pnpm selfhost:native`.
+Node builds the client and runs MCP, but the resulting `target/release/chamber-host`
+embeds the client and runs without Node or a checkout. The binary defaults to
+native; the original `selfhost` command explicitly sets `CHAMBER_COMPAT=1`.
+Keep owner.json and the SQLite files together outside any public directory.
+Do not alternate backends over a live database or assume a migration.
+
+Supported: guest lobby, ten Studio scenes, owner grants, one-use invites,
+versioned custom arena releases with manual SDK 3 actions, ordered races and
+[SDK 4 scores](CREATOR.md#world-sdk-4). Each active custom room has a thread
+and SQLite file. Client modules are served as supplied: never put secrets
+in JS or comments. The native host does not run a JS bundler or syntax checker.
+Use compatibility mode for Coast, world.json physics, automatic recipes,
+custom pickup tables and specialized match modes.
+
+From the repository root after installing dependencies:
+
+```sh
+corepack pnpm build:live
+cargo build --workspace --locked --release
+cargo test --workspace --locked --release
+node scripts/check-core.mjs
+node apps/server/e2e.mjs --native
+node apps/server/e2e.mjs
+node apps/server/matrix.mjs 30
+```
+
+The matrix starts fresh loopback hosts for 2, 16, 32, 64 and 128 clients
+in two layouts. Duration is seconds per case. Frame intervals are not input
+latency, graphics FPS, Worker throughput or proof of a sustained capacity.
 
 ## Run and verify
 

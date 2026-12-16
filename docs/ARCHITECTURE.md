@@ -6,7 +6,8 @@ Chamber uses pnpm workspaces and Turborepo. Multiplayer is on by default. The li
 
 | Command | Authority and durable state | Use it for |
 | --- | --- | --- |
-| `pnpm selfhost` | Rust + Node, SQLite on the operator's machine | Independent GNT/1 host, invitations, SDK releases and built-in games |
+| `pnpm selfhost` | Rust + Node, SQLite on the operator's machine | Independent GNT/1 compatibility host, invitations, SDK releases and built-in games |
+| `pnpm selfhost:native` | Single Rust binary with embedded client | Lobby, Studio, manual actions and races; [limits](SELF_HOST.md#native-runtime) |
 | `pnpm live` | Local Worker emulator, Durable Object storage | Guest arena and Coast on the live protocol |
 | `pnpm start` or `pnpm dev:edge` | Browser advances the original simulation. Node/PostgreSQL or Worker/D1 stores prototype data. | Studio development API and agent experiments |
 
@@ -29,7 +30,12 @@ for the intended experience and the [roadmap](ROADMAP.md) for gaps.
 
 ## Independent host
 
-The Rust process owns admission and transport. It runs the reference lobby
+Both paths use chamber-core for inventory, XP, shared counters, race gates and
+Studio movement. Native links it directly. Worker and compatibility adapters
+call the same logic via core.wasm. The host retains authentication, scheduling,
+input checks and transactional writes. SDK 4 programs cannot access storage.
+
+In compatibility mode the Rust process owns admission and transport. It runs the reference lobby
 on a dedicated simulation thread and delegates SDK, Studio and Coast rooms
 to a local Node child over a bounded pipe. Studio shares its movement and
 snapshot code with the Worker adapter. Each active room has one writer;

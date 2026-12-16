@@ -2,14 +2,15 @@
 
 [Chamber Vision](VISION.md) sets the direction. This is a delivery plan, not a calendar.
 **Core 1.0** is the independent host baseline. **GNT/1** is the live protocol.
-**World SDK 3** describes game rules. The three product horizons below are not
+**World SDK 3** describes game rules; SDK 4 adds sandboxed scoring. The three product horizons below are not
 version numbers for those components or a claim that product 1.0 is complete.
 
 ## Baseline: December 2026
 
 | Available | Boundary | How to inspect it |
 | --- | --- | --- |
-| Independent Rust host, SQLite, guest lobby, Coast and ten Studio scenes | Rust runs the native arena; a Node child runs the other modes. One trusted operator. No managed account required. | [Self-host and join twice](SELF_HOST.md) |
+| Independent Rust host, SQLite, guest lobby and ten Studio scenes | Standalone native subset. Node compatibility still needed for Coast and advanced 3D modes. One trusted operator. | [Self-host and join twice](SELF_HOST.md) |
+| Shared Rust transitions, SDK 4 score programs and MCP compile_rule | Native and Wasm replay, two-player Gate Rush and restart tests. Not a general server scripting API. | [Run the checks](SELF_HOST.md#native-runtime) |
 | GNT/1 multiplayer and Worker adapter | Separate bodies per connection. One authority per simulation. Empty worlds can sleep. Neither continuous offline physics nor unlimited crowds. | [Frames and limits](LIVE.md) |
 | SDK physics, pickups, inventory, XP, shared objectives and host-defined modes | Declarative rules, not arbitrary server programs or direct database access. Custom browser imports need explicit scoring integration. | [World SDK](CREATOR.md), [World MCP](../apps/world-mcp/README.md) |
 | Owner drafts, explicit releases, restore, invitations and directory controls | Host-specific access. The managed web editor depends on a paired local companion. Standalone operators can stage files directly. | [Journeys](../design/chamber/flows.md) |
@@ -44,8 +45,8 @@ friend joining the author's game, not successful file upload.
 
 ### Parallel engineering
 
-- **Rust in both hosts:** move one rule set at a time to shared Rust, native
-  on self-host and Wasm on Workers. Replay inputs for parity, then profile CPU,
+- **Rust in both hosts:** next port automatic pickups, 3D and specialized
+  modes, then control-plane handlers. Replay inputs for parity, then profile CPU,
   storage, bandwidth and latency. Retire the Node bridge only after parity.
 - **Persistence:** separate catalog and release records from room-local saves.
   Test restart, duplicate input and interrupted activation. Preserve personal

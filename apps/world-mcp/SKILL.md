@@ -17,6 +17,13 @@ description: Adapt a local browser game to GNT/1, stage a private Chamber draft 
    do not silently replace it with client scoring or upload arbitrary Rust.
    For ordered checkpoint duels, see guide.sprint and guide.frames. The
    race preset takes server.json alone and uses built-in movement.
+   SDK 4: use compile_rule for integer WAT, place returned hex under programs
+   by action name (or finish for a race), and set sdk:4. Only actions or a
+   race, no other presets. Export step(xp, score, sharedScore, xCm, zCm):
+   five i32 inputs, i64 result = (newScore << 32) | newSharedScore.
+   Each score is 0..1e9. Negative rejects the action. Use host position, not
+   client-sent rewards. No imports, memory, tables, start or global state.
+   Max 4096 bytes and 10000 fuel. Check zero-input execution and a real match.
 4. Re-run analyze and inspect with identical options. Check the file list
    for private material, permissions and missing assets. Never include login
    files or secrets. Test on disposable data with two players and a reconnect.

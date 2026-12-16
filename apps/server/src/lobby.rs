@@ -184,6 +184,7 @@ fn save(db: &Connection, p: &Progress) -> rusqlite::Result<()> {
 
 fn handle(event: Event, players: &mut BTreeMap<u64, Player>, rocks: &[[f32; 3]]) {
     match event {
+        Event::Release(..) => {}
         Event::Join(id, peer, _) => {
             if players.len() >= 128 || players.contains_key(&id) {
                 return;

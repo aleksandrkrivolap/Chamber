@@ -36,6 +36,13 @@ Nearby players only. Player 0 is the courier. Each tab controls its own numeric 
 Pickups (24 slots) disappear near players, respawn after 30s by default. A disappearance
 can drive pickup VFX at the previous position. harvested is the shared cumulative
 count. For personal progress use server.json. No fake server results.
+## World SDK 4: server programs
+Preserve existing programs when editing. SDK 4 has actions or race, plus programs
+mapping action names (finish for races) to hex-encoded, pure Wasm modules.
+step(xp,score,sharedScore,xCm,zCm) takes five i32 and returns an i64: high
+32 bits private inventory.score, low 32 bits shared.score. No imports or memory.
+Use World MCP compile_rule for new WAT. Never invent bytes. Client preview
+does not execute server modules: verify in a disposable host before release.
 ## World SDK 3: private authoritative game rules
 Create or extend server.json for durable inventory, XP, recipes and cooperative goals.
 Example: {"sdk":3,"harvest":{"give":{"ore":1},"xp":2},"actions":{"forge":{"cost":{"ore":3},"give":{"cell":1},"shared":{"power":1},"xp":5,"cooldownMs":1000}}}

@@ -13,7 +13,8 @@
   "homepage": "https://github.com/aleksandrkrivolap/Chamber#readme",
   "type": "module",
   "scripts": {
-    "selfhost": "corepack pnpm build:live && cargo run --locked --release --manifest-path apps/server/Cargo.toml",
+    "selfhost": "corepack pnpm build:live && CHAMBER_COMPAT=1 cargo run --locked --release -p chamber-host",
+    "selfhost:native": "corepack pnpm build:live && cargo run --locked --release -p chamber-host",
     "build:live": "corepack pnpm --filter @gnt/client exec vite build --mode live",
     "live": "corepack pnpm build:live && corepack pnpm --filter @gnt/worker exec wrangler dev -c wrangler.live.jsonc --port 8790",
     "dev": "pnpm --filter @gnt/client dev",

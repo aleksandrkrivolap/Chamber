@@ -7,6 +7,7 @@ import {validProject} from '../../packages/protocol/project.js';
 import {validManifest,defaults} from '../../packages/protocol/manifest.js';
 import {worldSpec} from '../../packages/protocol/world.js';
 import {serverSpec} from '../../packages/protocol/game.js';
+import {core} from '../../packages/protocol/node-core.js';
 import {rooms} from '../../packages/protocol/index.js';
 const sha=str=>createHash('sha256').update(str).digest('hex');
 const random=()=>randomBytes(32).toString('hex');
@@ -118,6 +119,7 @@ export function owners(data,origin,update){
    }
    if(action==='submit'&&!draft.manifest){
      if(!validManifest(b.manifest)||!validProject(b.project))return bad(400,'Invalid SDK project');
+     if(Object.values(serverSpec(b.project)?.programs??{}).some(program=>!core({op:'check',program})))return bad(400,'Invalid SDK 4 code');
      const spec=worldSpec(b.project);
      if(spec&&spec.assets!=='none'||serverSpec(b.project)?.mode&&!spec)return bad(400,'Use assets:none and include world.json for match modes');
      run('UPDATE drafts SET manifest=? WHERE world=?',JSON.stringify({...b.manifest,project:b.project}),id);

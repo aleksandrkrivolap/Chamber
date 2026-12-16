@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["apps/server", "packages/physics", "packages/core"]
+
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

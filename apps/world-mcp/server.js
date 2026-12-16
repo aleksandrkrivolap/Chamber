@@ -5,6 +5,8 @@ import {homedir} from 'node:os';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {randomBytes} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {spawnSync} from 'node:child_process';
 import {project,fingerprint,hash,analyze} from './project.js';
 
 const [origin,root,scope='new']=process.argv.slice(2);
@@ -34,7 +36,7 @@ async function call(action,data={}){
 }
 function tool(name,description,inputSchema,handler){
   // Only the offline preflight tools read local files without contacting a host.
-  const annotations=['guide','analyze','inspect'].includes(name)
+  const annotations=['guide','analyze','inspect','compile_rule'].includes(name)
     ?{readOnlyHint:true,openWorldHint:false,idempotentHint:true}:undefined;
   server.registerTool(name,{description,inputSchema,annotations},async args=>{
     try{return {content:[{type:'text',text:JSON.stringify(await handler(args))}]}}
@@ -62,6 +64,13 @@ tool('login','Return a browser approval URL. User must verify the code. Scope is
 tool('logout','Revoke this session.',{},async()=>{const result=await call('mcp-logout');token=null;return result});
 tool('worlds','Check login and list only worlds in this owner grant.',{},()=>call('mcp-list'));
 tool('create','Create an empty unlisted SDK world. Does not publish.',{name:z.string().min(1).max(100)},args=>call('mcp-create',args));
+tool('compile_rule','Compile pure SDK 4 WebAssembly text locally and return program hex. No upload or file writes.',
+  {wat:z.string().min(1).max(32768)},async ({wat})=>{
+    const bin=fileURLToPath(new URL('../../target/release/compile-rule',import.meta.url));
+    const r=spawnSync(bin,[],{input:wat,encoding:'utf8',timeout:3000,env:{}});
+    if(r.status!==0)throw Error(r.stderr?.slice(0,512)||'Build cargo build --release --locked -p chamber-core');
+    return {program:r.stdout.trim()};
+  });
 tool('guide','Read the import contract before adapting local games.',{},async()=>({
   scope, root,
   instructions:readFileSync(new URL('SKILL.md',import.meta.url),'utf8'),

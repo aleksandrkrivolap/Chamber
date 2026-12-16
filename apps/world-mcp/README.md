@@ -1,5 +1,10 @@
 # World MCP
 
+Build `cargo build --release --locked -p chamber-core` before using
+`compile_rule`. It compiles local WAT to validated [SDK 4](../../docs/CREATOR.md#world-sdk-4)
+hex without uploading anything. Put the result in server.json, not scene.js.
+The MCP process uses Node even when the game server is native Rust.
+
 For a server-scored example, compare [the solo game](../../examples/gate-rush/solo.js)
 with [the native client](../../examples/gate-rush/scene.js). Point MCP at
 `examples/gate-rush`, call `guide`, then use `{"include":["server.json"]}`

@@ -15,9 +15,10 @@ import {rooms} from '../../packages/protocol/index.js';
 const root=fileURLToPath(new URL('.',import.meta.url));
 const folder=mkdtempSync(join(tmpdir(),'chamber-e2e-'));
 const clients=[],sockets=[];
+const native=process.argv.includes('--native');
 let child,origin;
 async function boot(){
- child=spawn(join(root,'target/release/chamber-host'),[],{env:{PATH:process.env.PATH,CHAMBER_BIND:origin?new URL(origin).host:'127.0.0.1:0',CHAMBER_DATA:folder},stdio:['ignore','pipe','inherit']});
+ child=spawn(join(root,'../../target/release/chamber-host'),[],{cwd:folder,env:{CHAMBER_COMPAT:native?'0':'1',PATH:native?'':process.env.PATH,CHAMBER_SERVER_DIR:native?folder:root,CHAMBER_BIND:origin?new URL(origin).host:'127.0.0.1:0',CHAMBER_DATA:folder},stdio:['ignore','pipe','inherit']});
  const [data]=await once(child.stdout,'data',{signal:AbortSignal.timeout(10000)});
  origin=data.toString().trim().split(' ').at(-1);
 }
@@ -54,6 +55,8 @@ async function play(world,cookie='',site=origin){
 }
 try{
  await boot();
+ assert.equal((await (await fetch(origin+'/health')).json()).runtime,native?'rust':'rust+node');
+ for(const path of ['/','/environment-three.js','/models/AgentPrefab01.glb'])assert.equal((await fetch(origin+path)).status,200);
  const a=await play('lobby'),b=await play('lobby');
  await assert.rejects(play('lobby','','https://example.org'),/403/);
  const {id}=await a.until(f=>f.type==='welcome');
@@ -61,16 +64,18 @@ try{
  const start=await b.until(f=>f.count===2&&row(f));
  a.send({type:'move',x:7,z:2});
  await b.until(f=>row(f)&&row(f)[1]>row(start)[1]+.3);
+ if(!native){
  const coast=await play('coast');
  await coast.until(f=>f.coast&&f.count===1);
  coast.send({type:'run',x:0,z:0,yaw:0,buttons:4});
  await coast.until(f=>f.coast?.cars.some(c=>c[11]?.[0]==='enter'));
  console.log('Native lobby movement, origin isolation and Coast OK');
+ }
  const guest=await visit();
  const discovery=await fetch(origin+'/.well-known/gnt');
  assert.equal(discovery.headers.get('access-control-allow-origin'),'*');
  assert.equal((await fetch(origin+'/v1/session')).headers.get('access-control-allow-origin'),null);
- assert.deepEqual((await discovery.json()).worlds,['lobby','coast',...rooms]);
+ assert.deepEqual((await discovery.json()).worlds,['lobby',...(native?[]:['coast']),...rooms]);
  for(const scene of rooms){
    const first=await play(scene,guest), second=await play(scene,guest);
    const {id}=await first.until(f=>f.type==='welcome');
@@ -107,7 +112,7 @@ try{
  writeFileSync(join(folder,'world.json'),JSON.stringify({sdk:2,assets:'none',colliders:[],rules:{}}));
  async function publish(base,mode){
    writeFileSync(join(folder,'server.json'),JSON.stringify({sdk:3,mode,actions:{award:{give:{coin:5},shared:{points:2},once:true}}}));
-   const include=['server.json','world.json'];
+   const include=native?['server.json']:['server.json','world.json'];
    const {fingerprint}=await m('inspect',{include});
    const {job}=await m('stage',{world,base,include,fingerprint,note:'mode '+mode});
    assert.equal((await m('review',{world,draft:true})).fingerprint,fingerprint);
@@ -126,21 +131,26 @@ try{
  const build=await (await post('environment',{world,version:1},cookies[0])).json();
  assert.ok(build.files['scene.js']&&!Object.hasOwn(build.files,'server.json'));
  assert.equal((await post('environment',{world,version:1},await visit())).status,403);
- for(const [i,mode] of ['pulse','relay','orbit'].entries()){
+ if(native){
+   writeFileSync(join(folder,'release.js'),'export const value=2');
+   await publish(1);
+   await q.until(f=>f.release?.version===2&&f.count===2);
+ }else for(const [i,mode] of ['pulse','relay','orbit'].entries()){
    await publish(i+1,mode);
    for(const actor of [p,q])await actor.until(f=>f.release?.version===i+2&&f[mode]&&f.count===2);
  }
- console.log('MCP stages, version conflicts, invitation, private progress, SDK 3 modes OK');
+ console.log('MCP stages, version conflicts, invitation, private progress, live activation OK',native?'native':'compat');
  await m('directory',{world,listed:true});
  assert.equal((await fetch(origin+'/v1/resolve/'+world)).status,200);
  await m('logout');await assert.rejects(m('worlds'));
  await stop();await boot();
  const again=await play(world,cookies[0]);
- await again.until(f=>f.orbit&&f.progress?.inventory.coin===5);
+ await again.until(f=>(native||f.orbit)&&f.progress?.inventory.coin===5);
  const owned=await connect('owned');await owned('login');
- const {job}=await owned('restore',{world,base:4,version:1});
- await owned('release',{world,base:4,job,confirm:true});
- await again.until(f=>f.release?.version===5&&f.progress.inventory.coin===5&&!f.orbit);
+ const base=native?2:4;
+ const {job}=await owned('restore',{world,base,version:1});
+ await owned('release',{world,base,job,confirm:true});
+ await again.until(f=>f.release?.version===base+1&&f.progress.inventory.coin===5&&!f.orbit);
  console.log('Restart, rollback and owner scope OK');
  const duel=await connect('new',join(root,'../../examples/gate-rush'));
  await duel('login');
@@ -173,6 +183,10 @@ try{
  assert.deepEqual(won.race.last,lost.race.last);
  assert.equal(lost.progress.xp,0);
  assert.equal(won.progress.inventory.wins,1);
+ assert.equal(won.progress.inventory.score,10);
+ assert.equal(lost.progress.shared.score,1);
+ assert.equal(lost.progress.inventory.score,undefined);
+ assert.ok(!JSON.stringify(won).includes('0061736d'));
  await stop();await boot();
  const resumed=await play(track,cookies[0]);
  const saved=await resumed.until(f=>f.race?.phase==='finished');
@@ -180,6 +194,8 @@ try{
  assert.equal(saved.race.winnerId,null);
  assert.equal(saved.progress.xp,100);
  assert.equal(saved.progress.inventory.wins,1);
+ assert.equal(saved.progress.inventory.score,10);
+ assert.equal(saved.progress.shared.score,1);
  console.log('Gate Rush: MCP release, two players, one winner, SQLite restart OK');
 }finally{
  for(const client of clients)await client.close();

@@ -196,14 +196,17 @@ The target is a shared open Rust backend: GNT types and validation, simulation,
 physics, game rules and persistence interfaces. Run it natively on independent
 servers and compile it to WebAssembly for Workers, with small host adapters
 for sockets, storage and scheduling. Move control services incrementally.
-The existing host still uses a Node bridge and the Worker still runs JS with
-Wasm physics. Compare identical inputs and outcomes before retiring either path.
+Inventory, shared rewards, race gates and Studio movement now have one Rust
+implementation with native/Wasm replay checks. The [standalone subset](SELF_HOST.md#native-runtime)
+runs without Node. Full compatibility still uses a Node bridge; Worker adapters,
+access control and some simulations still run JS.
 
 Keep JS/TS and Three.js available to world authors. Prefer small bindings over
 duplicated simulation code. Platform budgets cover networking, interpolation,
 asset loading and diagnostics; worlds own geometry, lighting, shaders and effects.
-Explore capability-limited Wasm extensions for rules outside the SDK only after
-defining isolation, resource limits and versioning. No arbitrary server uploads.
+[SDK 4](CREATOR.md#world-sdk-4) starts with a fuel-limited integer scoring
+function. Broader extensions require versioned capabilities and equivalent
+resource limits. No arbitrary server uploads.
 
 ## Independent servers
 

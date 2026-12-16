@@ -56,6 +56,7 @@ impl Bridge {
                 json!({"rpc":serial,"req":req})
                 }
                 Some(ev)=stream.recv()=>match ev{
+                Event::Release(..)=>continue,
                 Event::Join(id,peer,meta)=>{peers.insert(id,peer);json!({"join":id,"meta":meta})},
                 Event::Input(id,data)=>json!({"input":id,"data":data}),
                 Event::Leave(id)=>{peers.remove(&id);json!({"leave":id})}

@@ -56,6 +56,27 @@ authoring files, draft prompts and version history. Never put secrets in game fi
 Hosts with the lunar catalog support dust, dust-n and earth textures.
 Legacy rooms without an environment project support only [settings](../packages/protocol/manifest.js).
 
+## World SDK 4
+
+An opt-in extension for server scoring, not arbitrary server scripts.
+Use `sdk:4`, an `actions` object and 1-8 hex modules in `programs`.
+Keys must match manual actions, or use only `finish` with an ordered race
+and empty actions. See [Gate Rush](../examples/gate-rush/server.json).
+For harvest, automatic trading and specialized modes keep SDK 3.
+
+The host calls `step(xp, privateScore, sharedScore, xCm, zCm)` with five
+i32 inputs from authoritative state. Return an i64 packing the **new**
+inventory.score in the high 32 bits and shared.score in the low 32.
+Each must be 0..1,000,000,000. A trap, rejected score, failed rule or failed
+storage commit cannot award partial progress. Scores precede normal cost
+and give rules. No imports, memory, tables, globals, start or floating point.
+The interpreter limits modules to 4096 bytes, depth 16 and 10,000 fuel per call.
+The host persists shared and private changes together; only the host gets server.json.
+
+Build `cargo build --release --locked -p chamber-core`. Use MCP
+`compile_rule` or `target/release/compile-rule < examples/gate-rush/finish.wat`.
+Stage only reviewed files. Compilation checks are not a gameplay test.
+
 ## World SDK 3
 
 For a two-player gate race, see [Gate Rush](../examples/gate-rush/server.json).

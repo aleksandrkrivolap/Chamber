@@ -22,7 +22,7 @@ These screenshots show **hosted worlds**. This repository includes the engine, p
 
 ### Chamber Core 1.0: independent host
 
-Install Rust 1.85.1+ (Cargo and a native compiler) and Node 22.13+ with Corepack. From the repository root:
+Install rustup (see rust-toolchain.toml), a native compiler and Node 22.13+ with Corepack. From the repository root:
 
 ```sh
 corepack pnpm install --frozen-lockfile
@@ -60,7 +60,8 @@ Open the same link in two tabs. Each tab gets its own player.
 | Layer | Responsibility |
 | :--- | :--- |
 | [Browser client](apps/client/live) | Three.js draws the scene and sends player input over WebSocket. Published browser code runs in a sandboxed frame. |
-| [Native server](apps/server/src) | Rust owns WebSockets, admission, backpressure and the native arena. A local Node process runs the SDK modes and Coast. |
+| [Native server](apps/server/src) | Rust owns WebSockets, admission, the lobby and, in native mode, Studio and supported custom rooms. Compatibility mode adds a Node bridge for broader world support. |
+| [Shared Rust core](packages/core) | Native and Wasm transitions, ordered gates and [SDK 4 scoring](docs/CREATOR.md#world-sdk-4). |
 | [Edge server](apps/worker/live.js) | A Durable Object owns each arena. It simulates movement, resolves interactions and broadcasts frames. |
 | [GNT/1 and World SDK](packages/protocol) | Shared rules validate actions, costs, cooldowns and rewards. The host supplies storage, not direct database access to game code. |
 | [Physics](packages/physics) | The reference arena runs Rust/Rapier compiled to WebAssembly. The compiled module is included. |
@@ -138,6 +139,7 @@ development terminal (disabled by default, local opt-in via `CHAMBER_DEV_TERMINA
 | Command | Description |
 | --- | --- |
 | `corepack pnpm selfhost` | Build the game client and run the independent Rust + Node host on port 8800. |
+| `corepack pnpm selfhost:native` | Build an embedded client and run the [standalone Rust subset](docs/SELF_HOST.md#native-runtime). No Node at server runtime. |
 | `corepack pnpm live` | Build and run the guest lobby and Sundown Drive on port 8790. |
 | `corepack pnpm start` | Start the client and Node API together. |
 | `corepack pnpm dev:edge` | Run the Cloudflare variant locally. |
