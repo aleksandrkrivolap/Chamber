@@ -13,6 +13,7 @@
   "homepage": "https://github.com/aleksandrkrivolap/Chamber#readme",
   "type": "module",
   "scripts": {
+    "test:solo": "corepack pnpm build:live && cargo build --workspace --release --locked && node apps/server/solo-e2e.mjs",
     "selfhost": "corepack pnpm build:live && CHAMBER_COMPAT=1 cargo run --locked --release -p chamber-host",
     "selfhost:native": "corepack pnpm build:live && cargo run --locked --release -p chamber-host",
     "build:live": "corepack pnpm --filter @gnt/client exec vite build --mode live",

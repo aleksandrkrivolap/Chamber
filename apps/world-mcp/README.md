@@ -14,6 +14,36 @@ private lifetime wins. Run the [self-host test](../server/e2e.mjs) after
 building the release binary and live client. It creates a disposable world,
 invites two players, races and verifies the SQLite result after restart.
 
+## Single-prompt acceptance run
+
+From the checkout root, with the [native toolchain](../../docs/SELF_HOST.md),
+dependencies installed, signed-in Codex CLI and Playwright with Chromium:
+
+```sh
+PLAYWRIGHT_PATH=/absolute/path/to/node_modules/playwright corepack pnpm test:solo
+```
+
+This opt-in command uses real model quota; it is not part of pnpm test. It
+copies only [Switchlight](../../examples/switchlight/index.html) and solo.js
+to a new temporary directory. One Codex invocation receives the game request,
+the SDK and UI-test requirements. The MCP tools available to that invocation
+are guide, analyze, compile_rule and inspect. No prebuilt multiplayer port
+or host credentials are passed to the editor.
+
+A separate test driver checks the exact project fingerprint before staging
+and again before release to its own disposable loopback host. Two Chromium
+contexts accept distinct invitations and use real mouse/touch input.
+The test rejects skipped relays, untrusted scores and duplicate invitations,
+checks wins on both clients, then restarts Rust and reads both saves. It
+leaves the generated game and screenshots at the printed temporary paths,
+not in Git. The owner key and database are removed after the run.
+
+This exercises one supported genre, not general HTML import. The duel trades
+the solo timeout for a race to the fifth relay. Re-running can generate
+different code. Treat a failed check as a failed port. For a real host,
+review the generated files, then use the approval steps below. The test
+never grants permission to publish to a remote world.
+
 ## First private import from Codex
 
 From a trusted checkout with dependencies installed, generate a command for

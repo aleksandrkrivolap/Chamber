@@ -43,6 +43,12 @@ friend joining the author's game, not successful file upload.
    setup separately from the five-minute target for prepared projects. Record
    agent edits separately from tests that start with a compatible project.
 
+**Working example:** [Switchlight](../apps/world-mcp/README.md#single-prompt-acceptance-run)
+starts with only HTML and solo JS. Codex generates a private SDK 4 duel
+in one invocation; the test host validates, stages and runs that fingerprint.
+This covers an ordered race. Other genres need distinct server capabilities
+and acceptance checks. Production release still needs owner approval.
+
 ### Parallel engineering
 
 - **Rust in both hosts:** next port automatic pickups, 3D and specialized

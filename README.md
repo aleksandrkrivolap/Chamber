@@ -160,6 +160,7 @@ development terminal (disabled by default, local opt-in via `CHAMBER_DEV_TERMINA
 - [Player and creator journeys](design/chamber/flows.md)
 - [World SDK and local Codex companion](docs/CREATOR.md)
 - [World MCP](apps/world-mcp/README.md)
+- [Single-prompt solo-to-multiplayer test](apps/world-mcp/README.md#single-prompt-acceptance-run) (uses Codex and a disposable local host)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Distribution and protocol](docs/DISTRIBUTION_AND_PROTOCOL.md)
 

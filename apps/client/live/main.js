@@ -212,6 +212,8 @@ async function start() {
       }
       update(msg, (id = msg.id ?? id));
       if (msg.type === 'welcome') return;
+      // Race games own their HUD. The default pickup bar obscures touch controls.
+      if (msg.type === 'frame') document.body.toggleAttribute('data-race', !!msg.race);
       if (msg.roster) window.dispatchEvent(new CustomEvent('room-roster', { detail: { players: msg.roster, self:id } }));
       delay = 750;
       $('status').textContent = document.body.dataset.playable==='true'?'Live':'Loading';

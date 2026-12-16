@@ -49,6 +49,7 @@ body {
   overflow: hidden;
 }
 .custom-game :is(#scene,#labels) { visibility:hidden }
+.custom-game[data-race] > footer { display:none }
 .game-live {
   position:fixed;
   top:var(--game-top,64px);
