@@ -15,6 +15,12 @@ function rule(r, pickup=false){
     (r.near===undefined || (Array.isArray(r.near) && r.near.length===3 &&
       r.near.every(n=>Number.isFinite(n)&&Math.abs(n)<=54) && r.near[2]>0));
 }
+function zones(rows,door){
+  return rows===undefined || (Array.isArray(rows)&&rows.length<=32&&rows.every(row=>
+    Array.isArray(row)&&row.length===(door?4:3)&&row.every(Number.isFinite)&&
+    Math.abs(row[0])<=47&&Math.abs(row[1])<=47&&
+    (door ? Math.abs(row[2])<=7&&row[3]>=.75&&row[3]<=3 : row[2]>=.1&&row[2]<=8)));
+}
 export function serverSpec(files) {
   if(!Object.hasOwn(files,'server.json'))return null;
   const def=JSON.parse(files['server.json']);
@@ -26,13 +32,15 @@ export function serverSpec(files) {
       (def.race?k==='finish':Object.hasOwn(def.actions??{},k)))))
     throw Error('Invalid SDK 4 program');
   const s=v4?{sdk:3,actions:def.actions,race:def.race}:def;
-  if(!fields(s,['sdk','harvest','actions','automatic','agents','sites','pickupSeconds','mode','race']) || s.sdk!==3 ||
+  if(!fields(s,['sdk','harvest','actions','automatic','agents','sites','pickupSeconds','mode','race','doors','medkits']) || s.sdk!==3 ||
     (s.race!==undefined && (!fields(s,['sdk','actions','race']) || Object.hasOwn(files,'world.json') ||
       !fields(s.actions,[]) || !fields(s.race,['gates','countdownMs']) ||
       !int(s.race.countdownMs,1000,5000) || !Array.isArray(s.race.gates) ||
       !int(s.race.gates.length,2,24) || !s.race.gates.every((g,i,a)=>Array.isArray(g) &&
         g.length===2 && g.every(v=>Number.isFinite(v)&&Math.abs(v)<=9) &&
         (!i || Math.hypot(g[0]-a[i-1][0],g[1]-a[i-1][1])>=3)))) ||
+    ((s.doors!==undefined||s.medkits!==undefined) &&
+      (s.mode!=='pulse'||!s.actions?.manual_aim||!zones(s.doors,true)||!zones(s.medkits,false))) ||
     (s.mode!==undefined && !['pulse','relay','orbit'].includes(s.mode)) ||
     (s.pickupSeconds!==undefined && !int(s.pickupSeconds,1,300)) ||
     (s.sites!==undefined && (!Array.isArray(s.sites)||s.sites.length%24!==0||!int(s.sites.length,24,192)||

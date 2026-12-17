@@ -7,6 +7,20 @@ const kits=[
   {range:14,delay:155,damage:14,ammo:22},
   {range:24,delay:920,damage:62,ammo:5}
 ];
+// Each panel slides into a wall pocket along the door's local X axis.
+export function slidingDoor(R,world,x,z,yaw,width){
+  const leaves=[-1,1].map(side=>{
+    const panel=world.createCollider(R.ColliderDesc.cuboid(width/2,1.3,.08)
+      .setRotation({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)}));
+    return fraction=>{
+      const offset=side*width*(.5+fraction);
+      panel.setTranslation({x:x+Math.cos(yaw)*offset,y:1.3,z:z-Math.sin(yaw)*offset});
+    };
+  });
+  const move=fraction=>{for(const leaf of leaves)leaf(fraction)};
+  move(0);
+  return move;
+}
 const pads=[[1,5,1],[2,-5,-1],[1,-12,8],[2,12,2],[2,1,-15],[1,2,13]];
 export class PulseMatch {
   constructor(arena){
@@ -14,6 +28,11 @@ export class PulseMatch {
     this.manual=!!arena.game?.spec.actions?.manual_aim;
     this.units=new Map();
     this.waiting=new Set();
+    this.doors=(arena.game?.spec.doors??[]).map(([x,z,yaw,width])=>({
+      x,z,width,c:Math.cos(yaw),s:Math.sin(yaw),slide:0,hold:0,
+      move:arena.sim?.slidingDoor?.(x,z,yaw,width)
+    }));
+    this.bays=(arena.game?.spec.medkits??[]).map(([x,z,r])=>({x,z,r,next:0}));
     this.events=[];
     this.round=1;
     this.serial=0;
@@ -161,6 +180,39 @@ export class PulseMatch {
     }
     this.events.push({seq:++this.serial,from:id,to:target,point,hp:victim.hp,kit,at:now});
   }
+  supplies(now){
+    const sim=this.arena.sim;
+    for(const bay of this.bays){
+      if(now>=bay.next){
+        const angle=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*bay.r;
+        bay.item=[+(bay.x+Math.cos(angle)*d).toFixed(2),+(bay.z+Math.sin(angle)*d).toFixed(2)];
+        bay.next=now+50000+Math.floor(20000*Math.random());
+      }
+    }
+    for(const [id,u] of this.units){
+      if(!id||this.waiting.has(id))continue;
+      const [x,z]=this.position(id),y=sim.pose(id)[0];
+      if(y<2.8)for(const door of this.doors){
+        const dx=x-door.x,dz=z-door.z;
+        if(Math.abs(dx*door.c-dz*door.s)<door.width+.65&&Math.abs(dx*door.s+dz*door.c)<3.2)
+          door.hold=now+650;
+      }
+      if(!u.hp||y>.65||u.hp>=100||this.result)continue;
+      for(const bay of this.bays){
+        if(!bay.item||(x-bay.item[0])**2+(z-bay.item[1])**2>1.05**2)continue;
+        u.hp=Math.min(100,u.hp+40);
+        bay.item=null;
+        break;
+      }
+    }
+    for(const door of this.doors){
+      const next=Math.max(0,Math.min(1,door.slide+(now<door.hold?1/9:-1/14)));
+      if(next!==door.slide){
+        door.slide=next;
+        door.move?.(next);
+      }
+    }
+  }
   step(now){
     const a=this.arena;
     if(!a.sim.clear)return;
@@ -207,6 +259,7 @@ export class PulseMatch {
         }
       }
     }
+    if(this.bays.length||this.doors.length)this.supplies(now);
     if(this.units.has(0))this.fire(0,NaN,now);
   }
   snapshot(players,now){
@@ -222,6 +275,7 @@ export class PulseMatch {
       .map(e=>[e.seq,e.from,e.to,e.hp,e.kit,...(e.point??[])]);
     const impacts=this.events.filter(e=>e.wall&&visible.has(e.from)).map(e=>[e.seq,e.from,...e.wall,e.kit,...(e.miss?[true]:[])]);
     const drops=pads.map(([kit,x,z],i)=>[kit,x,z,Math.max(0,this.restore[i]-now)]);
-    return {units,...(this.manual?{aims}:{}),shots,locks,impacts,drops,round:this.round,goal,winner:this.result?.winner};
+    return {units,...(this.doors.length?{doors:this.doors.map(d=>Math.round(d.slide*100))}:{}),
+      ...(this.bays.length?{medkits:this.bays.map(b=>b.item)}:{}),...(this.manual?{aims}:{}),shots,locks,impacts,drops,round:this.round,goal,winner:this.result?.winner};
   }
 }

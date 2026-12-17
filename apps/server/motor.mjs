@@ -1,5 +1,6 @@
 // Portable SDK 2/3 simulation. Server-owned Rapier colliders, no world imports.
 import R from '@dimforge/rapier3d-compat';
+import {slidingDoor} from '../../packages/protocol/pulse.js';
 await R.init();
 const vector=(x,y,z)=>({x,y,z});
 const rotation=a=>({x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)});
@@ -64,7 +65,7 @@ export function motor({rules={},colliders=[]}={}){
    const hit=physics.castRay(ray,1,true,undefined,undefined,actors.get(a).shape);
    return !hit||hit.collider===actors.get(b).shape;
  }
- return {grove:true,space,rapier:R,rules,spawn,remove,clear,
+ return {slidingDoor:(...args)=>slidingDoor(R,physics,...args),grove:true,space,rapier:R,rules,spawn,remove,clear,
    coord:(id,i)=>i?pos(id).z:pos(id).x,
    pose(id){const p=actors.get(id);return [Math.max(0,pos(id).y-.95),p.vx,p.vz,p.vy,p.ground]},
    move(id,x,z){actors.get(id).to={x,z}},

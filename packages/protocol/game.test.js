@@ -137,3 +137,12 @@ test('arena rejects old releases and replays, never shares private inventory',()
   assert.equal(b.last.progress.shared.power,1);
   assert.equal(arena.preview().progress,undefined);
 });
+test('only directional Pulse accepts bounded doors and healing zones',()=>{
+  const read=options=>serverSpec({'server.json':JSON.stringify({
+    sdk:3,mode:'pulse',actions:{manual_aim:{}},doors:[[1,2,0,1]],medkits:[[1,2,.5]],...options
+  })});
+  assert.equal(read({}).doors.length,1);
+  for(const value of [{mode:'relay'},{actions:{}},{doors:Array(33).fill([0,0,0,1])},
+    {doors:[[0,0,0,-1]]},{medkits:[[48,1,1]]},{medkits:[[0,0,9]]},{medkits:[[0,null,1]]}])
+    assert.throws(()=>read(value));
+});

@@ -142,5 +142,15 @@ part of this contract.
 
 Compatible hosts also recognize `mode` in server.json: `pulse` for an arcade match, `relay` for team escort or `orbit` for spaceflight. These modes depend on host implementations and matching client input and rendering. They are not a way to upload arbitrary server JavaScript. Preserve the existing mode and physics file when editing. See the [validation code](../packages/protocol/game.js) and [project guide supplied to Codex](../scripts/edit-project.mjs).
 
+In directional Pulse (actions.manual_aim), optional server.json arrays
+`doors` and `medkits` accept up to 32 entries each. Each door is
+[x,z,yawRadians,halfWidth] for a 2.6-high opening. Leave the opening clear
+in world.json. The host moves two 0.16-deep panels along local X, with
+centers at +/-halfWidth*(0.5+fraction). `msg.pulse.doors` reports open
+percentages in order. Each medkit zone [x,z,radius] places one shared
+ground pickup every 50-70 seconds, restoring up to 40 HP to a living
+injured player. `msg.pulse.medkits` contains [x,z] or null per zone.
+Include only the rendering geometry in the client; do not expose server.json.
+
 ## Failure handling
 If CLI generation fails, retry the pending command or discard the draft. A completed job cannot be submitted twice. Use a new edit based on the current draft to revise it. If the version changed, reload before editing. A saved release that could not notify a live room can be picked up on the next connection. A restored version never moves participants back in time.
