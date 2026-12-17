@@ -13,12 +13,23 @@ export class PulseMatch {
     this.arena=arena;
     this.manual=!!arena.game?.spec.actions?.manual_aim;
     this.units=new Map();
+    this.waiting=new Set();
     this.events=[];
     this.round=1;
     this.serial=0;
     this.restore=pads.map(()=>0);
   }
+  // Keep the socket available for bootstrap frames, not the body for gameplay.
+  prepare(p){
+    if(!this.manual || !p.account || p.kind!=='human')return;
+    this.waiting.add(p.id);
+    this.arena.sim.disable(p.id);
+    this.units.set(p.id,spawn());
+    this.arena.rosterChanged=true;
+  }
+  get count(){return this.arena.players.size-this.waiting.size}
   remove(id){
+    this.waiting.delete(id);
     this.units.delete(id);
     if(!this.units.size || (this.units.size===1 && this.units.has(0))){
       this.units.clear();
@@ -28,18 +39,39 @@ export class PulseMatch {
     }
   }
   down(id){return this.units.get(id)?.hp===0}
-  loaded(id,now,armory=false){
+  expire(now){
+    if(!this.manual||now<this.nextSweep)return;
+    this.nextSweep=now+1000;
+    for(const [id,u] of this.units){
+      if(!id)continue;
+      if(this.waiting.has(id))u.deadline??=now+60000;
+      if(u.deadline!==undefined&&now>=u.deadline)this.arena.players.get(id)?.disconnect?.();
+    }
+  }
+  loaded(id,now,armory=false,heartbeat=false){
     const u=this.units.get(id);
     if(u&&armory)u.armory=true;
-    if(!u||u.loaded)return;
+    if(!u)return;
+    // Older clients send one ready event; only heartbeat-capable clients renew a lease.
+    if(heartbeat)u.deadline=now+90000;
+    else if(!u.loaded)delete u.deadline;
+    if(u.loaded)return;
     u.loaded=true;
-    if(!u.active)u.shield=now+2100;
+    if(this.waiting.delete(id)){
+      const sim=this.arena.sim;
+      const [x,z]=this.position(id);
+      // Recheck spawn occupancy: another tab may have walked through this spot.
+      sim.remove(id);
+      sim.spawn(id,x,z,.55);
+      this.arena.rosterChanged=true;
+    }
+    if(!u.active)u.shield=now+(this.manual?2000:2100);
   }
   ready(id,now){
     const u=this.units.get(id);
     if(!u || u.active)return;
     u.active=true;
-    u.shield=now+1600;
+    if(!this.manual)u.shield=now+1600;
     if(this.units.has(0))this.units.get(0).next=now+4000;
   }
   position(id){
@@ -137,17 +169,18 @@ export class PulseMatch {
       this.round++;
       this.restore.fill(0);
       this.result=null;
-      for(const u of this.units.values())Object.assign(u,spawn(),{shield:now+2400});
+      for(const u of this.units.values())Object.assign(u,spawn(),{shield:now+(this.manual?2000:2400)});
     }
     for(const p of a.players.values()){
       if(p.account && p.kind==='human' && !this.units.has(p.id))
         this.units.set(p.id,{...spawn(),shield:now+2000});
     }
     // The orbiting courier is a practice rival only while playing solo.
-    if(a.players.size===1 && a.sim.courier()){
+    if(this.count===1 && a.sim.courier()){
       if(!this.units.has(0))this.units.set(0,{...spawn(),active:true,next:now+8000});
     }else this.units.delete(0);
     for(const [id,u] of this.units){
+      if(this.waiting.has(id))continue;
       if(u.armory&&u.active&&u.hp&&!this.result&&a.sim.pose(id)[0]<1){
         const [x,z]=this.position(id);
         for(let i=0;i<pads.length;i++){
@@ -166,7 +199,7 @@ export class PulseMatch {
         u.scan=now+125+id%4*13;
       }
       if(!u.hp && now>=u.returnAt){
-        Object.assign(u,{hp:100,kit:0,ammo:0,shield:now+2600,next:now+500,returnAt:0});
+        Object.assign(u,{hp:100,kit:0,ammo:0,shield:now+(this.manual?2000:2600),next:now+500,returnAt:0});
         if(id){
           a.sim.remove(id);
           const angle=(id+this.serial)*2.4;

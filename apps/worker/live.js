@@ -91,6 +91,12 @@ export class World extends DurableObject {
         this.ctx.waitUntil(this.checkpoint());
       }
     };
+    if(this.arena instanceof Arena){
+      this.arena.players.get(id).disconnect=()=>{
+        leave();
+        try {socket.close(4001,'World load or heartbeat timeout')} catch { /* Already closed. */ }
+      };
+    }
     socket.addEventListener('close', leave);
     socket.addEventListener('error', leave);
     let changed = 0;

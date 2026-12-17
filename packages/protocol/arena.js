@@ -59,6 +59,7 @@ export class Arena {
     this.sim.spawn(id, x, z, 0.55);
     this.rosterChanged = true;
     this.players.set(id, { id, x, z, socket, account, kind, label, identity: identity || id, at: 0, seq: 0 });
+    if(this.match instanceof PulseMatch)this.match.prepare(this.players.get(id));
     this.race?.park(id);
     socket.send(JSON.stringify({ type: 'welcome', id, hz: HZ, rocks }));
     return id;
@@ -83,8 +84,11 @@ export class Arena {
     this.match=game?.spec.mode==='orbit' && this.sim.space ? new OrbitMatch(this) :
       game?.spec.mode==='pulse' ? new PulseMatch(this) :
       game?.spec.mode==='relay' && this.sim.grove ? new RelayMatch(this) : null;
+    if(this.match instanceof PulseMatch)for(const p of this.players.values())this.match.prepare(p);
   }
   get game(){return this.rulesEngine}
+  get waiting(){return this.match instanceof PulseMatch ? this.match.waiting : undefined}
+  get count(){return this.players.size-(this.waiting?.size??0)}
 
   // Only the host selects the physics implementation. Keep the same sockets and IDs.
   switchSimulation(sim) {
@@ -116,16 +120,21 @@ export class Arena {
       this.match.input(id,m.name,now);
       return;
     }
+    if(this.match instanceof PulseMatch && m?.type==='action' &&
+        (m.name==='pulse_ready'||m.name==='pulse_armory'||m.name==='pulse_alive')){
+      if(!p.account||p.kind!=='human'||!Number.isSafeInteger(m.seq)||m.seq<=p.seq||m.version!==this.release.version)return;
+      p.seq=m.seq;
+      if(m.name==='pulse_alive'&&!this.match.manual)return;
+      this.match.loaded(id,now,m.name==='pulse_armory',m.name==='pulse_alive');
+      return;
+    }
+    if(this.waiting?.has(id))return;
     if(this.match?.down(id) && !(this.match instanceof RelayMatch && m?.type==='action' &&
         typeof m.name==='string' && /^role_[012]$/.test(m.name)))return;
     if(m?.type==='action'){
       if(!this.game || !p.account || p.kind!=='human' || !Number.isSafeInteger(m.seq) ||
          m.seq<=p.seq || m.version!==this.release.version)return;
-      if(this.match instanceof PulseMatch && (m.name==='pulse_ready'||m.name==='pulse_armory')){
-        p.seq=m.seq;
-        this.match.loaded(id,now,m.name==='pulse_armory');
-        return;
-      }
+
       if(this.match instanceof PulseMatch && this.match.input(id,m.name,now)){
         p.seq=m.seq;
         return;
@@ -188,10 +197,11 @@ export class Arena {
 
   presence() {
     const humans = new Set(), agents = new Set();
-    for (const { kind, identity } of this.players.values()) {
+    for (const { id, kind, identity } of this.players.values()) {
+      if(this.waiting?.has(id))continue;
       (kind === 'agent' ? agents : humans).add(identity);
     }
-    return { players: this.players.size, humans: humans.size, agents: agents.size };
+    return { players: this.count, humans: humans.size, agents: agents.size };
   }
 
   // Spectators sample the central meadow without joining or advancing physics.
@@ -199,11 +209,12 @@ export class Arena {
     const seconds = (now - this.state.epoch) / 1000;
     const players = [];
     for (const id of this.players.keys()) {
+      if(this.waiting?.has(id))continue;
       const x = this.sim.coord(id, 0), z = this.sim.coord(id, 1);
       if (Math.abs(x) < 20 && Math.abs(z) < 16) players.push([id, +x.toFixed(2), +z.toFixed(2)]);
     }
     const motion=this.sim.grove ? Object.fromEntries(players.map(([id])=>[id,this.sim.pose(id)])) : undefined;
-    return { seconds, players, count: this.players.size, presence: this.presence(),motion,
+    return { seconds, players, count: this.count, presence: this.presence(),motion,
       shared:this.game?.shared,
       courier:this.sim.grove ? this.sim.courier() : this.state.active ? courier(seconds) : null,
       active: this.state.active, gems: this.gemsAt(now) };
@@ -216,12 +227,13 @@ export class Arena {
       if(++this.frame%2===0)this.match.broadcast(now);
       return;
     }
+    if(this.match instanceof PulseMatch)this.match.expire(now);
     const speed = (this.release?.manifest.speed ?? 100) / 100;
     if(!this.sim.grove) for (const p of this.players.values()) {
       this.sim.steer(p.id, p.x, p.z);
       if (speed !== 1) this.sim.scale_speed(p.id,speed);
     }
-    if(this.sim.grove)this.sim.tick(this.state.active && (!this.match || (this.match instanceof PulseMatch && this.players.size===1)));
+    if(this.sim.grove)this.sim.tick(this.state.active && (!this.match || (this.match instanceof PulseMatch && this.count===1)));
     else this.sim.tick();
     this.race?.step(now);
     if (++this.frame % 3 && !this.sim.grove) return;
@@ -235,6 +247,8 @@ export class Arena {
     for (const p of this.players.values()) {
       const x = this.sim.coord(p.id, 0),
         z = this.sim.coord(p.id, 1);
+      p.cell = key(x, z);
+      if(this.waiting?.has(p.id))continue;
       const eligible=this.game && ((p.account && p.kind==='human') || (p.kind==='agent' && this.game.spec.agents));
       const down=this.match?.down(p.id);
       if(!down)for (const [i, gx, gz] of gems)
@@ -249,14 +263,13 @@ export class Arena {
         if(receipt)p.onTrade?.(receipt);
         if(receipt==='bank')this.match?.point?.(p.id,now);
       }
-      p.cell = key(x, z);
       if (!grid.has(p.cell)) grid.set(p.cell, []);
       grid.get(p.cell).push([p.id, +x.toFixed(3), +z.toFixed(3), p.account, p.kind, p.label]);
     }
     // Serialize once per occupied cell. A client never receives the entire distant scene.
     const frames = new Map();
     const roster = this.rosterChanged || this.frame % (HZ * 5) === 0
-      ? Array.from(this.players.values(), ({ id, label, kind }) => ({ id, label, kind })) : undefined;
+      ? Array.from(this.players.values()).filter(p=>!this.waiting?.has(p.id)).map(({ id, label, kind }) => ({ id, label, kind })) : undefined;
     this.rosterChanged = false;
     for (const { socket, cell, identity, account, kind } of this.players.values()) {
       if (socket.readyState !== 1 || socket.bufferedAmount > 65536) continue;
@@ -276,7 +289,7 @@ export class Arena {
             race:this.race?.snapshot(now),
             pulse:this.match instanceof PulseMatch ? this.match.snapshot(players,now) : undefined,
             relay:this.match instanceof RelayMatch ? this.match.snapshot(now) : undefined,
-            count: this.players.size,
+            count: this.count,
             courier: this.sim.grove ? this.sim.courier() : this.state.active ? courier(seconds) : null,
             motion: this.sim.grove ? Object.fromEntries([[0,this.sim.courierPose()],...players.map(([id])=>[id,this.sim.pose(id)])]) : undefined,
             deliveries: this.state.deliveries,

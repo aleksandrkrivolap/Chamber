@@ -170,6 +170,7 @@ export function previewProject(parent,manifest,ready,failed) {
 
 export function environmentPlayer(world,move,renderBase,notify) {
   let welcome, current, pending, version=-1, requested=-1, retryAfter=0;
+  let nextHeartbeat=0;
   const header=document.querySelector('header');
   new ResizeObserver(()=>{
     document.body.style.setProperty('--game-top',header.offsetHeight+'px');
@@ -192,6 +193,7 @@ export function environmentPlayer(world,move,renderBase,notify) {
         current=candidate;
         pending=null;
         version=target;
+        nextHeartbeat=0;
         document.body.classList.add('custom-game');
         candidate.frame.classList.add('active');
         document.body.dataset.version=String(version);
@@ -217,6 +219,7 @@ export function environmentPlayer(world,move,renderBase,notify) {
   return (msg,id)=>{
     if(msg.type==='welcome') {
       welcome=msg;
+      nextHeartbeat=0;
       if(!current)version=-1;
       current?.push(msg,id);
       pending?.push(msg,id);
@@ -236,6 +239,11 @@ export function environmentPlayer(world,move,renderBase,notify) {
       return renderBase(msg,id);
     }
     if (r.version!==version && !pending && Date.now()>=retryAfter) activate(r.version,!!msg.pulse?.aims);
+    // Retry per connection and release. A delayed iframe must not acknowledge an old world.
+    if(current&&version===r.version&&msg.pulse?.aims&&performance.now()>=nextHeartbeat){
+      move(0,0,{type:'action',name:'pulse_alive',version});
+      nextHeartbeat=performance.now()+(msg.pulse.units[id]?10000:1000);
+    }
     pending?.push(msg,id);
     if (current) current.push(msg,id);
   };
