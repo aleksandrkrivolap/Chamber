@@ -11,6 +11,7 @@ const pads=[[1,5,1],[2,-5,-1],[1,-12,8],[2,12,2],[2,1,-15],[1,2,13]];
 export class PulseMatch {
   constructor(arena){
     this.arena=arena;
+    this.manual=!!arena.game?.spec.actions?.manual_aim;
     this.units=new Map();
     this.events=[];
     this.round=1;
@@ -78,18 +79,44 @@ export class PulseMatch {
     }
     return {wall};
   }
-  fire(id,requested,now){
+  input(id,name,now){
+    if(!this.manual || typeof name!=='string')return false;
+    const m=/^(aim|fire)_(\d{1,4})_(\d{1,4})$/.exec(name);
+    if(!m)return false;
+    const u=this.units.get(id);
+    if(!u?.hp || +m[2]>6283 || +m[3]>3142)return true;
+    const shoot=m[1]==='fire';
+    if(shoot ? u.next>now : now<(u.aimAt??0))return true;
+    u.aimAt=now+50;
+    u.aim=[+m[2]/1000-Math.PI,+m[3]/1000-Math.PI/2];
+    if(shoot)this.fire(id,null,now,u.aim);
+    return true;
+  }
+  // Only the angles come from the client. The host owns the origin, range and first contact.
+  trace(id,[yaw,pitch],now){
+    const range=kits[this.units.get(id).kit].range;
+    const hit=this.arena.sim.trace(id,[
+      Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)
+    ],range);
+    const victim=this.units.get(hit.target);
+    if(!victim?.hp || victim.shield>now || !(victim.active||victim.loaded))
+      return {wall:hit.point,miss:hit.miss};
+    return {target:hit.target,point:hit.point};
+  }
+  fire(id,requested,now,aim){
+    if(id&&this.manual&&(!aim||!this.arena.sim.trace))return;
     this.ready(id,now);
     const unit=this.units.get(id);
     if(!unit?.hp || this.result || unit.next>now)return;
-    const {target,wall}=this.select(id,requested,now);
+    const {target,wall,point,miss}=aim?this.trace(id,aim,now):this.select(id,requested,now);
     unit.lock=target;
     if(target===undefined&&(!wall||!id))return;
     const kit=unit.kit,stats=kits[kit];
+    if(aim)unit.shield=0;
     unit.next=now+(id?stats.delay:2200);
     if(kit&&!--unit.ammo){unit.kit=0;unit.scan=0}
     if(target===undefined){
-      this.events.push({seq:++this.serial,from:id,wall,kit,at:now});
+      this.events.push({seq:++this.serial,from:id,wall,miss,kit,at:now});
       return;
     }
     unit.shield=0;
@@ -100,7 +127,7 @@ export class PulseMatch {
       if(target)this.arena.sim.run(target,{x:0,z:0,fast:false,jump:false});
       this.point(id,now);
     }
-    this.events.push({seq:++this.serial,from:id,to:target,hp:victim.hp,kit,at:now});
+    this.events.push({seq:++this.serial,from:id,to:target,point,hp:victim.hp,kit,at:now});
   }
   step(now){
     const a=this.arena;
@@ -133,7 +160,7 @@ export class PulseMatch {
         }
       }
       // Stagger cosmetic lock updates. Never reuse this cache to award a hit.
-      if(!u.hp||this.result)u.lock=undefined;
+      if(!u.hp||this.result||(id&&this.manual))u.lock=undefined;
       else if(!u.scan || now>=u.scan){
         u.lock=this.select(id,NaN,now).target;
         u.scan=now+125+id%4*13;
@@ -152,15 +179,16 @@ export class PulseMatch {
   snapshot(players,now){
     const visible=new Set(players.map(p=>p[0]));
     visible.add(0);
-    const units={},locks={};
+    const units={},locks={},aims={};
     for(const [id,u] of this.units){
+      if(visible.has(id)&&u.aim)aims[id]=u.aim;
       if(visible.has(id))units[id]=[u.hp,u.score,Math.max(0,u.returnAt-now),Math.max(0,u.shield-now),u.kit,u.ammo];
       if(visible.has(id)&&visible.has(u.lock)&&this.units.get(u.lock)?.hp)locks[id]=u.lock;
     }
     const shots=this.events.filter(e=>visible.has(e.from)&&visible.has(e.to))
-      .map(e=>[e.seq,e.from,e.to,e.hp,e.kit]);
-    const impacts=this.events.filter(e=>e.wall&&visible.has(e.from)).map(e=>[e.seq,e.from,...e.wall,e.kit]);
+      .map(e=>[e.seq,e.from,e.to,e.hp,e.kit,...(e.point??[])]);
+    const impacts=this.events.filter(e=>e.wall&&visible.has(e.from)).map(e=>[e.seq,e.from,...e.wall,e.kit,...(e.miss?[true]:[])]);
     const drops=pads.map(([kit,x,z],i)=>[kit,x,z,Math.max(0,this.restore[i]-now)]);
-    return {units,shots,locks,impacts,drops,round:this.round,goal,winner:this.result?.winner};
+    return {units,...(this.manual?{aims}:{}),shots,locks,impacts,drops,round:this.round,goal,winner:this.result?.winner};
   }
 }

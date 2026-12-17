@@ -47,9 +47,9 @@ async function modules(files) {
   return result;
 }
 
-export function sandbox(parent,{preview=false,watching=false,move,action,ready,failed}) {
+export function sandbox(parent,{preview=false,watching=false,pointerLock=false,move,action,ready,failed}) {
   const frame=document.createElement('iframe');
-  frame.sandbox='allow-scripts';
+  frame.sandbox=pointerLock&&!preview&&!watching?'allow-scripts allow-pointer-lock':'allow-scripts';
   frame.referrerPolicy='no-referrer';
   frame.title=preview?'Private game preview':'World environment';
   frame.className=preview?'game-preview':'game-live';
@@ -183,8 +183,9 @@ export function environmentPlayer(world,move,renderBase,notify) {
   const blur=()=>current?.input({type:'blur'});
   window.addEventListener('blur',blur);
   document.addEventListener('focusin',blur);
-  function activate(target) {
+  function activate(target,pointerLock) {
     const candidate=sandbox(document.body,{
+      pointerLock,
       action:name=>{if(current===candidate)move(0,0,{type:'action',name,version:target})},
       move, ready:()=>{
         current?.dispose();
@@ -234,7 +235,7 @@ export function environmentPlayer(world,move,renderBase,notify) {
       if (document.body.classList.contains('custom-game')) document.body.classList.remove('custom-game');
       return renderBase(msg,id);
     }
-    if (r.version!==version && !pending && Date.now()>=retryAfter) activate(r.version);
+    if (r.version!==version && !pending && Date.now()>=retryAfter) activate(r.version,!!msg.pulse?.aims);
     pending?.push(msg,id);
     if (current) current.push(msg,id);
   };

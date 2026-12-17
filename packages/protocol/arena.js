@@ -126,6 +126,10 @@ export class Arena {
         this.match.loaded(id,now,m.name==='pulse_armory');
         return;
       }
+      if(this.match instanceof PulseMatch && this.match.input(id,m.name,now)){
+        p.seq=m.seq;
+        return;
+      }
       if(now-(p.actionAt??0)<100)return;
       p.seq=m.seq;
       p.actionAt=now;
