@@ -3,6 +3,8 @@
 <p align="center">
   <strong><a href="https://chamber.gnt.network/explore">Play online</a></strong> &nbsp; · &nbsp;
   <strong><a href="https://chamber.gnt.network/mcp">Connect MCP</a></strong> &nbsp; · &nbsp;
+  <a href="https://chamber.gnt.network/docs/">Docs</a> &nbsp; · &nbsp;
+  <a href="https://github.com/aleksandrkrivolap/Chamber/releases">Releases</a> &nbsp; · &nbsp;
   <strong><a href="#run-locally">Run locally</a></strong> &nbsp; · &nbsp;
   <a href="docs/CREATOR.md">World SDK</a> &nbsp; · &nbsp;
   <a href="docs/LIVE.md">Protocol</a> &nbsp; · &nbsp;
@@ -71,6 +73,10 @@ Define movement and colliders in [`world.json`](docs/CREATOR.md#world-sdk-2), th
 
 ## Explore live worlds
 
+[![Gate Rush: four hovercraft race above the city at sunset](docs/assets/gate-rush.gif)](https://chamber.gnt.network/play?world=gate-rush)
+
+**[Play Gate Rush](https://chamber.gnt.network/play?world=gate-rush)** · Fly through nine gates above the city. [Watch the gameplay clip](https://chamber.gnt.network/gate-rush.mp4).
+
 [![Emerald Basin: crystal altars in a forest clearing](docs/assets/chamber-doc-lobby.webp)](https://chamber.gnt.network/play?world=lobby)
 
 **[Emerald Basin](https://chamber.gnt.network/play?world=lobby)** · Search the forest for crystals, fill the matching altars and bank coins. Your inventory follows your account across sessions.
@@ -106,6 +112,8 @@ These are hosted worlds. The [open-source engine](docs/ARCHITECTURE.md) includes
 - **Project:** [Vision](docs/VISION.md) · [Roadmap](docs/ROADMAP.md) · [Design atlas](design/chamber/README.md) · [Creator journeys](design/chamber/flows.md)
 
 ## Contributing
+
+[Share a world or ask a question](https://github.com/aleksandrkrivolap/Chamber/discussions) · [Community guide](docs/COMMUNITY.md) · [Brand kit](docs/BRAND.md)
 
 [Report a bug or propose an improvement](https://github.com/aleksandrkrivolap/Chamber/issues/new/choose). The [contribution guide](CONTRIBUTING.md) explains how to test a change with two players and what to include in a pull request.
 
