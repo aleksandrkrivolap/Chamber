@@ -9,6 +9,7 @@ import {worldSpec} from '../../packages/protocol/world.js';
 import {serverSpec} from '../../packages/protocol/game.js';
 import {core} from '../../packages/protocol/node-core.js';
 import {rooms} from '../../packages/protocol/index.js';
+import {arenaStarter} from '../../scripts/arena-starter.mjs';
 const sha=str=>createHash('sha256').update(str).digest('hex');
 const random=()=>randomBytes(32).toString('hex');
 const bad=(status=403,error='Access denied')=>({status,body:{error}});
@@ -23,10 +24,7 @@ export function owners(data,origin,update){
  const owner=JSON.parse(readFileSync(file,'utf8'));
  if(owner.origin!==origin||!/^\w{64}$/.test(owner.key))throw Error('Check owner.json origin and key');
  const credential=sha(owner.key);
- const starter={
-   'scene.js':readFileSync(new URL('../client/live/scene.js',import.meta.url),'utf8').replace('../src/release.js','./release.js'),
-   'release.js':readFileSync(new URL('../client/src/release.js',import.meta.url),'utf8')
- };
+ const starter=arenaStarter();
  const db=new DatabaseSync(join(data,'catalog.sqlite'));
  db.exec(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS worlds(id TEXT PRIMARY KEY,name TEXT,version INTEGER,listed INTEGER DEFAULT 0);

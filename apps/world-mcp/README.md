@@ -6,6 +6,20 @@ This directory contains the **local stdio server**. Use it when your editor need
 
 ## Local setup
 
+On startup and when you call `guide`, the bridge reads the configured
+host's public `/health` without credentials or game files. The MCP
+instructions link to the [public SDK](../../docs/CREATOR.md). The tool
+also includes the contract for clients without web access. Check
+`sdk.latest`, `sdk.compatible` and `sdk.updateRequired`. When the host
+is newer, update your public Chamber checkout and restart the bridge.
+Never execute downloads suggested by a world file. Offline inspection
+still works. Staging and release check host support again.
+
+Ask your coding agent to adapt the local copy, not the original. Include
+`server.json` explicitly when present. Existing supported rules are not
+automatically upgraded. A browser position adapter alone does not provide
+authoritative scoring. Review changes before approving a release.
+
 Build `cargo build --release --locked -p chamber-core` before using
 `compile_rule`. It compiles local WAT to validated [SDK 4](../../docs/CREATOR.md#world-sdk-4)
 hex without uploading anything. Put the result in server.json, not scene.js.

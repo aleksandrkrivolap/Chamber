@@ -1,4 +1,4 @@
-import {readFileSync,lstatSync,realpathSync} from 'node:fs';
+import {readFileSync,lstatSync,realpathSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {init,parse} from 'es-module-lexer';
 import {validProject,moduleName,maxModules,maxProjectBytes} from '../../packages/protocol/project.js';
@@ -52,7 +52,11 @@ export function render(move,{canvas,watching}){
 export async function project(root,{entry='scene.js',width=20,length=30,include=[]}={}){
   await init;
   const files=Object.create(null),queue=[entry,...include],native=entry==='scene.js';
-  if(native)queue.push('release.js');
+  if(native){
+    queue.push('release.js');
+    if(!include.includes('server.json')&&existsSync(join(root,'server.json')))
+      throw Error('Explicitly include server.json to preserve existing rules. Review the file before upload.');
+  }
   else if(!moduleName.test(entry)||entry==='release.js')throw Error('Use a game module exporting mount(canvas, network)');
   const base=realpathSync(root);
   let bytes=0;

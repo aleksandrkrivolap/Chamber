@@ -57,8 +57,21 @@ Playtest the draft in World Agent. A saved draft is not a live update. If you ch
 
 ## Hosted tools
 
+On connection, Chamber supplies server instructions with the host SDK and a
+link to the [public integration contract](CREATOR.md). Call `guide` before
+porting and `guide({world})` before editing. Compare `sdk.latest` (host),
+`sdk.current` (game), and `sdk.recommended`. A settings-only game has no
+server SDK target. Do not infer a project's SDK from its release number.
+
+New hosted arenas start privately at v0 with a checked SDK 4 example.
+Clones keep the source rules. For harvest, automatic actions or special
+modes, use SDK 3 instead. Physics in `world.json` has its own version.
+The agent adapts the game using the returned contract. Connecting alone
+never installs dependencies, modifies a project or publishes anything.
+
 | Tool | Purpose |
 | --- | --- |
+| `guide` | Target versions, public source links and inline SDK instructions. Optional `world` and `draft: true` select the actual target. |
 | `worlds` | List owned worlds. Use the ID, not the display name, in follow-up calls. Includes version, `listed`, `cloneable` and the custom `preview` URL or `null`. |
 | `review` | Inspect the live version, settings, files, history and draft job. Pass `file` to read source or `draft: true` to inspect a completed draft. |
 | `create` | Create a private world by name. Optional `source`: an owned world ID or a public template that allows cloning. |
@@ -82,4 +95,4 @@ Covers must be static PNG, JPEG or WebP, exactly 16:9, from 320×180 to 3840×21
 - **A world is missing.** Check which Chamber profile you authorized and whether it owns the world. A room invitation does not transfer ownership.
 - **Publishing tools are missing.** Check the grant. To change permissions, revoke the old connection, authorize again and refresh the client's tool list.
 - **A draft is stale.** Call `review` again. Compare the current live version and draft with your intended changes before staging or releasing.
-- **You expected `guide`, `analyze` or `compile_rule`.** Those are [local bridge tools](../apps/world-mcp/README.md), not hosted tools.
+- **You expected `analyze`, `inspect` or `compile_rule`.** These require the [local bridge](../apps/world-mcp/README.md). Both connectors provide `guide`.

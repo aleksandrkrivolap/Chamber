@@ -17,6 +17,7 @@ test('analysis separates browser positions from declared rules, not a playtest',
   writeFileSync(join(dir,'scene.js'),'export function render(){}');
   writeFileSync(join(dir,'release.js'),'export const v=1;');
   writeFileSync(join(dir,'server.json'),'{"sdk":3,"actions":{"award":{"give":{"coin":1}}}}');
+  assert.match((await analyze(dir)).reason,/include server.json/);
   const native=await analyze(dir,{include:['server.json']});
   assert.deepEqual(native.serverRules.actions,['award']);
   assert.equal(native.adapter,'sdk');

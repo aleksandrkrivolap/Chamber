@@ -3,7 +3,9 @@ name: chamber-import
 description: Adapt a local browser game to GNT/1, stage a private Chamber draft and publish only after owner review.
 ---
 
-1. Confirm the MCP root is the intended game. Work on a dedicated copy. Read
+1. Call guide and check sdk.latest, compatible, updateRequired and docs.
+   Follow the returned SDK contract, not a version guessed from memory.
+   Confirm the MCP root is the intended game. Work on a dedicated copy. Read
    project instructions, then inspect its render loop, inputs, assets, scoring,
    persistence and win condition. The editor changes files; MCP never runs them.
 2. Call analyze with the entry and explicit includes. For a browser port export
