@@ -1,3 +1,4 @@
+import '../game-input.js';
 import { studioFetch, studioRole, studioWorld, studioBase as API_BASE_URL } from './studio';
 import * as THREE from 'three';
 import { liveScenery } from './release.js';

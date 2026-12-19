@@ -52,6 +52,16 @@ CHAMBER_STUDIO_GRANTS=[]
 # VITE_API_BASE_URL=https://api.example.org
 ```
 
+## Gameplay input
+
+Both browser clients load [game-input.js](../apps/client/game-input.js).
+Include it once in each playable document, including isolated game frames;
+input events do not bubble to the embedding page. It suppresses accidental
+selection and browser zoom gestures without consuming game taps. Keep game
+surfaces on `touch-action: none` and scrollable panels on `pan-y` or `pan-x pan-y`.
+Text editors and code remain selectable. Use `data-allow-select` for other
+copyable values. This is a client convention, not a wire protocol change.
+
 ## Branding and domains
 
 Set the public name, icon path and two accent colors in [brand.json](../brand.json).

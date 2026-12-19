@@ -2,6 +2,7 @@ import { init, parse } from 'es-module-lexer';
 import { validProject } from '../../../packages/protocol/project.js';
 import { rocks } from '../../../packages/protocol/arena.js';
 import bootstrap from './sandbox-boot.js?raw';
+import gameInput from '../game-input.js?raw';
 import assetModule from './assets.js?raw';
 import {worldSpec} from '../../../packages/protocol/world.js';
 import {Game,serverSpec} from '../../../packages/protocol/game.js';
@@ -129,7 +130,7 @@ export function sandbox(parent,{preview=false,watching=false,pointerLock=false,m
       #labels{pointer-events:none;overflow:hidden}
       #labels span{position:absolute;font:bold 11px system-ui;padding:3px 6px;border-radius:4px;background:#102021df;white-space:nowrap}
       </style><body><canvas id="scene"></canvas><div id="labels"></div>
-      <script nonce="${nonce}">${bootstrap}<\/script>`;
+      <script nonce="${nonce}">${gameInput}\n${bootstrap}<\/script>`;
     parent.append(frame);
   }
   function input(msg) {

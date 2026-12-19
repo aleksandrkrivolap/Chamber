@@ -1,3 +1,4 @@
+import '../game-input.js';
 import {
   createIcons,
   Globe,
