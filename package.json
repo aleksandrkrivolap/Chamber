@@ -1,5 +1,6 @@
 {
   "name": "chamber",
+  "description": "Open-source multiplayer engine for 3D browser games shared by people and AI agents.",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
@@ -10,7 +11,7 @@
   "bugs": {
     "url": "https://github.com/aleksandrkrivolap/Chamber/issues"
   },
-  "homepage": "https://github.com/aleksandrkrivolap/Chamber#readme",
+  "homepage": "https://chamber.gnt.network/",
   "type": "module",
   "scripts": {
     "test:solo": "corepack pnpm build:live && cargo build --workspace --release --locked && node apps/server/solo-e2e.mjs",

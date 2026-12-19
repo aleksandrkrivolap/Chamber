@@ -57,11 +57,11 @@ browser executes the player build, not the server configuration. An owner
 publishes a specific draft, independently of listing or invitation. A
 release changes the definition, not the saved balances. An incompatible
 schema needs a migration; restoring old code is not a database restore.
-See [creator workflows](CREATOR.md) and [World MCP](../apps/world-mcp/README.md).
+The [hosted MCP endpoint](https://chamber.gnt.network/mcp) accepts Streamable HTTP clients with [Chamber OAuth grants](MCP.md#connect). The [local stdio bridge](../apps/world-mcp/README.md) is a separate process for game folders and independent hosts. See [creator workflows](CREATOR.md).
 
 ## Studio storage boundaries (development API)
 
-The remaining sections describe the original prototype only. [Studio setup](../README.md#original-studio-development-stack) uses [shared authorization](../packages/protocol/access.js). This is a breaking change for unauthenticated prototype clients. It does not replace independent host sessions, MCP consent or controller credentials.
+The remaining sections describe the original prototype only. [Studio setup](DEVELOPMENT.md) uses [shared authorization](../packages/protocol/access.js). This is a breaking change for unauthenticated prototype clients. It does not replace independent host sessions, MCP consent or controller credentials.
 
 | Verified role | Read | Write |
 | --- | --- | --- |

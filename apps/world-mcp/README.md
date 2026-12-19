@@ -1,5 +1,11 @@
 # World MCP
 
+**Looking for the hosted server?** Open [https://chamber.gnt.network/mcp](https://chamber.gnt.network/mcp) to connect an AI app to worlds you own. See the [hosted tool and permission guide](../../docs/MCP.md). No local process is required for that path.
+
+This directory contains the **local stdio server**. Use it when your editor needs to inspect a game folder, prepare an import or connect to an [independent host](../../docs/SELF_HOST.md). The commands, grants and tools below apply to this local server.
+
+## Local setup
+
 Build `cargo build --release --locked -p chamber-core` before using
 `compile_rule`. It compiles local WAT to validated [SDK 4](../../docs/CREATOR.md#world-sdk-4)
 hex without uploading anything. Put the result in server.json, not scene.js.

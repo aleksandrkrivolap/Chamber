@@ -57,17 +57,16 @@ link on a phone without installing an editor or connecting an AI provider.
 For a compatible, prepared project, target less than five minutes from a
 configured MCP connection to two players. Measure setup and porting separately.
 
-There are two creation paths and one release contract:
+There are three creation paths and one release contract:
 
+- **[Hosted MCP](MCP.md).** Connect an AI app to [Chamber](https://chamber.gnt.network/mcp) to work with the projects you own. The app can stage a draft without permission to publish it.
 - **Local Codex + [World MCP](../apps/world-mcp/README.md) first.** The author
   connects a dedicated folder. Codex follows the Chamber skill and the game's
   own instructions, inspects the game and edits a copy. MCP provides the host
   contract, validates the package and stages it. The author approves the exact
   candidate before release. MCP does not need the model's credentials.
-- **World Agent in the browser.** The target is Connect ChatGPT, then edit
-  directly beside the game without installing software. A Worker checks the
-  owner and revision; an isolated workspace runs the assistant and test clients
-  outside the live room. This managed path is a design, not the current companion.
+- **World Agent in the browser.** Chamber Cloud lets owners edit beside the game.
+  Running automated test clients outside the live room is a separate goal.
 
 The editor must classify what is local (camera, rendering, sound, input) and
 what requires a shared decision (movement constraints, race gates, winners,
@@ -77,7 +76,7 @@ Unsupported rules should produce an explicit porting plan, not a silent downgrad
 
 ## Create while playing
 
-The current [portal workflow](../design/chamber/flows.md) restricts edits and releases to the owner. Playing needs no Codex. In-game generation currently pairs a local Codex device. Portals supporting the MCP import grant can accept prepared files for one new unlisted world without pairing. An [independent operator](SELF_HOST.md) can stage files through World MCP without a model. Clone a permitted template to own an independent copy. Other creator roles below describe the longer-term vision.
+The current [portal workflow](../design/chamber/flows.md) restricts edits and releases to the owner. Playing needs no Codex. The [hosted MCP connection](MCP.md) covers owned worlds without local device pairing. Separately, portals supporting the local MCP import grant can accept prepared files for one new unlisted world. An [independent operator](SELF_HOST.md) can stage files through World MCP without a model. Clone a permitted template to own an independent copy. Other creator roles below describe the longer-term vision.
 
 Generation prepares an isolated draft while everyone plays the current release. The owner reviews and explicitly publishes. Compatible changes preserve the current room and position; incompatible changes require a migration plan. Publishing a release does not list the world or grant access.
 

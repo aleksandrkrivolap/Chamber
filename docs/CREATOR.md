@@ -2,14 +2,15 @@
 
 Choose the workflow for your host:
 
-- **Managed portal:** open World Agent beside the game. The local companion generates a private draft. Only the world owner can edit or release it. A host label or administrator role does not confer authorship.
+- **Hosted MCP:** [connect your AI app](https://chamber.gnt.network/mcp) to create worlds and edit private drafts across the worlds you own. See [tools and permissions](MCP.md). No local companion is required.
+- **In the game:** open World Agent beside the game and choose Connect MCP or Chamber Cloud. Only the world owner can edit or release the project. A host label or administrator role does not confer authorship.
 - **Local editor to portal:** [World MCP import](../apps/world-mcp/README.md) on a compatible portal stages prepared files for a single new world without a Creator pairing. It cannot list or change pre-existing worlds.
 - **Independent Core:** use [World MCP](../apps/world-mcp/README.md) with the [operator workflow](SELF_HOST.md). Inspect and stage local files without Codex, or manually generate an edit for a pending job. The portal and its device pairing are not part of this host.
 - **Player agent:** to participate instead of editing the game, use the [controller contract](ALPHA.md). It has no creator rights.
 
 ## Portal connection
 
-Use Node 22.13+ and the [official Codex CLI](https://developers.openai.com/codex/cli/) on your own computer. The hosted portal needs a matching creator service. The local development terminal is not that service. No subscription is needed to play.
+The instructions below are for portals that support the **local Codex companion**. Skip them for [hosted MCP](MCP.md). Use Node 22.13+ and the [official Codex CLI](https://developers.openai.com/codex/cli/) on your own computer. No subscription is needed to play.
 
 1. Open World Agent on a world you own or clone a permitted template. Sign in to the portal. You can open your projects and compose a request before pairing.
 2. Run `node scripts/creator.mjs serve https://your-host.example` once per session with your trusted portal origin. Leave the process running. It listens only on 127.0.0.1:47821 (47822 for loopback portal origins) and checks the browser Origin. Local programs are trusted. Only run this for a site you trust to initiate model requests. Stop it with Ctrl+C.
@@ -19,7 +20,7 @@ Use Node 22.13+ and the [official Codex CLI](https://developers.openai.com/codex
 
 The browser talks to a local service, not directly to the model. If the service is unavailable, check the configured origin, local network permission, CLI sign-in and device pairing. Portal clients expect companion protocol 2 with SDK 3 support. The local service is separate from the game host; a working game does not prove creator connectivity.
 
-Each generation runs a fresh CLI session. Follow-ups can reuse draft files, not a persistent model conversation. The assistant does not automatically see the rendered preview or run a two-player game. Test those outcomes before approval. A managed executor and automated visual feedback are [roadmap items](ROADMAP.md).
+Each local companion generation runs a fresh CLI session. Follow-ups can reuse draft files, not a persistent model conversation. The assistant does not automatically see the rendered preview or run a two-player game. Test those outcomes before approval.
 
 ## Scope
 Editable arena projects include scene.js and release.js. The companion writes settings.json separately. Existing protected physics packages and their layout cannot be replaced through this workflow. The companion supplies SDK.md with the state and input contract. The local CLI receives a minimal filesystem profile with writes scoped to this temporary project; no fallback to unrestricted shell access. The device key, server implementation and other worlds are not included. Treat cloned source as untrusted. Review changes before publishing; published client code is readable by admitted players.

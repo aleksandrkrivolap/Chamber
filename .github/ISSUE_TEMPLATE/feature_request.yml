@@ -1,0 +1,22 @@
+name: Feature request
+description: Propose a gameplay, developer or hosting improvement.
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe a concrete situation and the limitation you hit.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would success look like?
+      description: Give a small example we could test. For shared mechanics, say what each player should see.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Alternatives or compatibility concerns
+      description: Mention any existing worlds, clients or hosts that might be affected.

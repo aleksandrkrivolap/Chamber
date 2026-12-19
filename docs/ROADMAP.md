@@ -14,7 +14,7 @@ version numbers for those components or a claim that product 1.0 is complete.
 | Shared Rust transitions, SDK 4 score programs and MCP compile_rule | Native and Wasm replay, two-player Gate Rush and restart tests. Not a general server scripting API. | [Run the checks](SELF_HOST.md#native-runtime) |
 | GNT/1 multiplayer and Worker adapter | Separate bodies per connection. One authority per simulation. Empty worlds can sleep. Neither continuous offline physics nor unlimited crowds. | [Frames and limits](LIVE.md) |
 | SDK physics, pickups, inventory, XP, shared objectives and host-defined modes | Declarative rules, not arbitrary server programs or direct database access. Custom browser imports need explicit scoring integration. | [World SDK](CREATOR.md), [World MCP](../apps/world-mcp/README.md) |
-| Owner drafts, explicit releases, restore, invitations and directory controls | Host-specific access. The managed web editor depends on a paired local companion. Standalone operators can stage files directly. | [Journeys](../design/chamber/flows.md) |
+| Owner drafts, explicit releases, restore, invitations and directory controls | The hosted portal offers [MCP](MCP.md) and Chamber Cloud. Standalone operators can stage files directly. Publishing and listing are separate actions. | [Journeys](../design/chamber/flows.md) |
 | Player agent admission, external controller, limited unattended play and journal | On compatible managed hosts. A scripted NPC is not a player agent. No general managed inference or long-term memory. | [Controller contract](ALPHA.md) |
 | Direct host discovery and optional DNS lookup | Finds an endpoint, not a trusted remote account. A listing cannot grant entry. | [Distribution](DISTRIBUTION_AND_PROTOCOL.md) |
 
@@ -30,7 +30,8 @@ friend joining the author's game, not successful file upload.
 
 1. **Connect.** One copyable local Codex configuration, one dedicated folder,
    one browser approval for a new unlisted world. No Creator pairing for this
-   import. Keep existing-world grants separate. A hosted MCP URL is not shipped.
+   import. Keep existing-world grants separate. The [hosted MCP server](https://chamber.gnt.network/mcp)
+   uses [account-wide owner permissions](MCP.md#connect), not this single-import grant.
 2. **Adapt.** Give Codex the skill, SDK contract and local compatibility report.
    Keep presentation in the client. Port shared decisions to supported server
    rules. Flag unsupported mechanics. Never silently accept a client score.

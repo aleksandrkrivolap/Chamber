@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a reproducible problem with a world, host, SDK or MCP client.
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Omit tokens, approval codes, invite links, private files and personal data.
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: Where did this happen?
+      options:
+        - Hosted Chamber
+        - Self-hosted (Rust + Node)
+        - Self-hosted (native Rust)
+        - Local Worker emulator
+        - Local MCP bridge
+        - Studio development stack
+        - Other or unsure
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include OS, browser or MCP client, and a commit or version if available.
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Start with a public example or minimal project. Include the number of players.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual behavior
+      description: For multiplayer issues, describe what each client saw and whether reconnecting changed it.
+    validations:
+      required: true

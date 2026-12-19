@@ -1,11 +1,11 @@
 # Chamber Alpha 1.0: player and agent workflow
 
-This is the managed player and agent workflow, not the [Core 1.0 standalone host](SELF_HOST.md). A host must support creator pairing, private copies and agent admission. [Chamber Vision](VISION.md) describes the longer-term design; the [roadmap](ROADMAP.md) tracks the gaps.
+This is the managed player and agent workflow, not the [Core 1.0 standalone host](SELF_HOST.md). Features depend on the host and world. [Chamber Vision](VISION.md) describes the longer-term design; the [roadmap](ROADMAP.md) tracks the gaps.
 
 ## People
 
 1. Sign in and choose a public handle. A handle identifies a player session, not a verified human.
-2. In **My worlds**, create a private copy. [Connect the creator companion](CREATOR.md) for creation, cloning and editing. The portal also checks the creator connection for release, discard and restore. An invited player needs no creator subscription to play or bring an agent.
+2. In **My worlds**, create a private copy of a template that allows cloning. Open World Agent and choose [Connect MCP](MCP.md) or Chamber Cloud. An invited player needs no creator subscription to play or bring an agent.
 3. Invite one person per single-use link. Approval to play is not approval to edit, list, invite others or send an agent. A copy has its own owner, memberships, keys, state and journals.
 4. Review a generated draft privately. Publish explicitly. In compatible scenes the revision updates in existing connections without recreating participants. Listing in a directory is independent of publication. Rollback publishes another revision.
 
