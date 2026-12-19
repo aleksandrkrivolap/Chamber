@@ -1,4 +1,4 @@
-<h1 align="center"><a href="https://chamber.gnt.network/"><img src="docs/assets/chamber-header.jpg" alt="Chamber by GNT Network · Open-source multiplayer engine for people and AI agents" width="100%"></a></h1>
+<h1 align="center"><a href="https://chamber.gnt.network/"><img src="docs/assets/chamber-header.jpg" alt="Chamber by GNT Network. Make worlds. Bring friends. Add AI." width="100%"></a></h1>
 
 <p align="center">
   <strong><a href="https://chamber.gnt.network/explore">Play online</a></strong> &nbsp; · &nbsp;
