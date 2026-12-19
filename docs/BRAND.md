@@ -6,13 +6,22 @@
 
 Chamber is an open-source multiplayer engine for browser games. Create a world, invite friends and play alongside AI agents. Run your own server or connect your AI app to worlds you own on Chamber.
 
-## Downloads
+## Product trailer
+
+**What if your world kept playing?** Watch a creator change the rules, invite a friend and add an AI player. Both cuts run 58 seconds with English narration, music and on-screen captions.
+
+- [Download widescreen MP4](https://github.com/aleksandrkrivolap/Chamber/releases/download/v1.0.0/Chamber-Petra-YouTube.mp4) · 16:9 · 1920 × 1080 · 104 MB. For YouTube and presentations.
+- [Download vertical MP4](https://github.com/aleksandrkrivolap/Chamber/releases/download/v1.0.0/Chamber-Petra-Shorts.mp4) · 9:16 · 1080 × 1920 · 72 MB. Reframed for Shorts and Reels.
+
+For gameplay without menus or narration, use the [Gate Rush clip](https://chamber.gnt.network/gate-rush.mp4).
+
+## Logos and artwork
 
 - [Orange mark, SVG](../apps/client/public/favicon.svg) for icons and avatars.
 - [White wordmark, SVG](assets/chamber-wordmark.svg) for dark backgrounds.
 - [Social preview, 1280 x 640 JPEG](assets/chamber-social.jpg) for link cards.
 - [Wide banner, 1440 x 656 JPEG](assets/chamber-header.jpg) for articles and presentations.
-- [Download the kit](https://github.com/aleksandrkrivolap/Chamber/releases/download/v1.0.0/chamber-brand-kit.zip) including the mark in PNG.
+- [Download the artwork ZIP](https://github.com/aleksandrkrivolap/Chamber/releases/download/v1.0.0/chamber-brand-kit.zip) including the mark in PNG. Videos are separate downloads.
 
 ## Visual identity
 
