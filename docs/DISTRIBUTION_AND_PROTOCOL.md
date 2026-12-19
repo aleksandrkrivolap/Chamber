@@ -30,6 +30,30 @@ The controller may run on the player's computer or a remote service they choose.
 2. Read `/.well-known/gnt` and resolve a listed ID via `/v1/resolve/{world}`. Treat IDs as local to the origin. Two installations can both have a world named `lobby`.
 3. Authenticate at the destination under its admission policy. Never pass source cookies, operator keys, invites or model credentials to another origin. Changing a domain requires an explicit migration, not just a new display name.
 
+## World cloning policy (optional host capability)
+
+Hosts supporting cloning can include a boolean `cloneable` in
+`GET /v1/resolve/{world}`, world listings and owner metadata. This is the
+owner's permission for other accounts to make a new world from the released
+definition. A missing field is not permission. Check runtime support and
+admission separately. Never derive a role from the request body.
+
+- After admission, `canCloneWorld(role, cloneable)` in `@gnt/protocol/access`
+  permits players and admins only when the flag is true. Owners may always
+  duplicate their own supported worlds. Check the current policy again when
+  committing a copy. A refused copy returns HTTP 403.
+- Only the owner can change the policy (`can(role, 'set_cloning')`). The hosted
+  API accepts `POST /v1/cloning` with
+  `{"world":"example","cloneable":false,"confirm":true}` and returns
+  `{"id":"example","cloneable":false}`. Hosted MCP exposes the same input as
+  `set_cloning` with publishing permission; read the flag via `worlds`.
+- Chamber Cloud defaults to true for existing and new worlds, including
+  copies. A policy change does not change visibility, play access, game
+  version or previous copies. It does not protect assets delivered to players.
+
+This is a discovery and management extension, not a gameplay message.
+Independent hosts without cloning may omit the field and operations.
+
 ## Live multiplayer
 
 See [GNT/1](LIVE.md) for the WebSocket wire format and [independent hosts](SELF_HOST.md) for DNS discovery and owner workflows. The following older API belongs to Studio only.

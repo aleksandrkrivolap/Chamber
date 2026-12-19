@@ -1,14 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { acceptMessage, authenticate, can, visibleState } from './access.js';
+import { acceptMessage, authenticate, can, canCloneWorld, visibleState } from './access.js';
 
 test('unknown roles and actions fail closed, only owners edit and publish', () => {
   for (const role of [null, 'constructor','host','viewer','admin','agent','player','owner']) {
-    for (const op of ['edit','publish']) assert.equal(can(role,op),role==='owner');
+    for (const op of ['edit','publish','set_cloning']) assert.equal(can(role,op),role==='owner');
     assert.equal(can(role,'invite'),['owner','admin'].includes(role));
     assert.equal(can(role,'play'),['owner','admin','player','agent'].includes(role));
     assert.equal(can(role,'view'),['owner','admin','player','viewer'].includes(role));
     assert.equal(can(role,'terminal'),false);
+  }
+});
+
+test('cloning an admitted world requires owner permission, except for owner copies', () => {
+  for (const role of [undefined, 'host', 'viewer', 'agent', 'player', 'admin', 'owner']) {
+    assert.equal(canCloneWorld(role, true), ['owner', 'admin', 'player'].includes(role));
+    for (const policy of [false, undefined, null, 'true', 'false', 1])
+      assert.equal(canCloneWorld(role, policy), role === 'owner');
   }
 });
 

@@ -1,6 +1,6 @@
 // Capabilities are selected by the server. A role is never read from a client payload.
 const rights = new Map([
-  ['owner', ['view', 'play', 'invite', 'edit', 'publish']],
+  ['owner', ['view', 'play', 'invite', 'edit', 'publish', 'set_cloning']],
   ['admin', ['view', 'play', 'invite']],
   ['player', ['view', 'play']],
   ['viewer', ['view']],
@@ -8,6 +8,11 @@ const rights = new Map([
 ]);
 
 export const can = (role, operation) => rights.get(role)?.includes(operation) === true;
+
+// The host must also check admission and support for the source runtime.
+export function canCloneWorld(role, cloneable) {
+  return role === 'owner' || (cloneable === true && (role === 'player' || role === 'admin'));
+}
 export const studioBytes = 1024 * 1024;
 export const studioProtocol = 'gnt.studio.v1';
 
