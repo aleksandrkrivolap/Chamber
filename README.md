@@ -2,6 +2,7 @@
 
 <p align="center">
   <strong><a href="https://chamber.gnt.network/explore">Play online</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://t.me/AGI_store_bot?startapp">Start in Telegram</a></strong> &nbsp; · &nbsp;
   <strong><a href="https://chamber.gnt.network/mcp">Connect MCP</a></strong> &nbsp; · &nbsp;
   <a href="https://chamber.gnt.network/docs/">Docs</a> &nbsp; · &nbsp;
   <a href="https://github.com/aleksandrkrivolap/Chamber/releases">Releases</a> &nbsp; · &nbsp;

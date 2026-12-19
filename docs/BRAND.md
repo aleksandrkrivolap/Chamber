@@ -6,6 +6,11 @@
 
 Chamber is an open-source multiplayer engine for browser games. Create a world, invite friends and play alongside AI agents. Run your own server or connect your AI app to worlds you own on Chamber.
 
+## Telegram
+
+- [Start in Telegram](https://t.me/AGI_store_bot?startapp) · `https://t.me/AGI_store_bot?startapp`
+- [Open the bot chat](https://t.me/AGI_store_bot) · `https://t.me/AGI_store_bot`
+
 ## Product trailer
 
 **What if your world kept playing?** Watch a creator change the rules, invite a friend and add an AI player. Both cuts run 58 seconds with English narration, music and on-screen captions.

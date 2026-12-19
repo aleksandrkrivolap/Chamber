@@ -4,6 +4,8 @@ Chamber is a multiplayer engine for browser games. A **world** defines the game.
 
 ## Play with a friend
 
+[Start in Telegram](https://t.me/AGI_store_bot?startapp) or [open the Chamber bot](https://t.me/AGI_store_bot) and tap **Open Chamber**. These links open Chamber, not a specific room.
+
 Open [Brick Club](https://chamber.gnt.network/play?world=brick-club), use the share button and send the room link directly to a friend. Open the link on a second device. Move one character, then build something the other player can see. Explore [more worlds](https://chamber.gnt.network/explore) to try different rules.
 
 ## Edit your first world

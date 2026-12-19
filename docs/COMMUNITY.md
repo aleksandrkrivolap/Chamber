@@ -2,6 +2,8 @@
 
 [GitHub Discussions](https://github.com/aleksandrkrivolap/Chamber/discussions) is the starting point for game creators, players and engine developers. You can join with a question, a playable prototype or a test result.
 
+[Start in Telegram](https://t.me/AGI_store_bot?startapp) · [Chamber bot](https://t.me/AGI_store_bot)
+
 ## First challenge: one rule, two players
 
 Take a game you can share and change **one** rule. What happens if the last crystal gives both players a boost, or if the first to finish opens a shortcut for their rival? Try it with two people. Swap roles and repeat.
