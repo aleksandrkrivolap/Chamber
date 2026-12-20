@@ -2,7 +2,8 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
 import {z} from 'zod';
 import {homedir} from 'node:os';
-import {readFileSync} from 'node:fs';
+import {readFileSync,realpathSync,lstatSync} from 'node:fs';
+import {mediaName,maxMediaBytes} from '../../packages/protocol/media.js';
 import {join} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -70,6 +71,14 @@ const world=z.string().regex(/^[a-z0-9-]{1,64}$/),job=z.string().uuid(),base=z.n
 const source={entry:z.string().default('scene.js'),width:z.number().positive().default(20),length:z.number().positive().default(30),
   include:z.array(z.string()).max(96).default([])};
 const status=world=>call('status',{world});
+tool('list_assets','List private world media previously uploaded.',{world},args=>call('list_assets',args));
+tool('upload_asset','Upload a single approved media file in the project root to this world. Write its returned name:hash into assets.json and include that file in inspect and stage.',
+  {world,name:z.string().regex(mediaName),confirm:z.literal(true)},async({world,name})=>{
+    const path=join(realpathSync(root),name),stat=lstatSync(path);
+    if(!stat.isFile()||stat.nlink!==1||stat.size>maxMediaBytes||realpathSync(path)!==path)
+      throw Error('Expected a regular media file up to 4 MiB in the project root');
+    return call('upload_asset',{world,name,data:readFileSync(path,'base64')});
+  });
 if(localFile)tool('request_edit','Create an owner job for the local Creator CLI. Does not run Codex or publish.',{
   world,base,prompt:z.string().min(1).max(4000)
 },args=>call('start',args));

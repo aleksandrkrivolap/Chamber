@@ -26,7 +26,38 @@ Each local companion generation runs a fresh CLI session. Follow-ups can reuse d
 Editable arena projects include scene.js and release.js. The companion writes settings.json separately. Existing protected physics packages and their layout cannot be replaced through this workflow. The companion supplies SDK.md with the state and input contract. The local CLI receives a minimal filesystem profile with writes scoped to this temporary project; no fallback to unrestricted shell access. The device key, server implementation and other worlds are not included. Treat cloned source as untrusted. Review changes before publishing; published client code is readable by admitted players.
 
 ## World SDK 2
-An arena can include up to 96 files (512 KiB serialized total, excluding the asset catalog).
+An arena can include up to 96 files (2 MiB serialized on Chamber Cloud, excluding binary media).
+Independent hosts may have smaller limits or no media service.
+
+### Uploaded media
+
+On Chamber Cloud, attach files in World Agent or use the MCP tools `upload_asset` and
+`list_assets`. From a trusted same-origin editor, import `uploadAsset` from
+`@gnt/protocol` and call `await uploadAsset(worldId, file.name, file)`.
+Owner access is required. This stores a private library item, not a public release.
+Never put credentials in the game or submit an entire working directory.
+
+Merge each returned name and SHA-256 hash into the flat JSON object in `assets.json`.
+Stage it alongside your JS, preview, then approve publication. World Agent attaches
+the references automatically. A clone inherits the published selection only.
+Names start with a letter or digit; use letters, digits, underscores or hyphens and
+a lowercase extension. Up to 4 MiB per file, 32 references and 24 MiB per version.
+The private upload library holds 128 unique files or 96 MiB per world.
+Use self-contained GLB 2.0 (plain or Meshopt, no external URIs), PNG, JPG/JPEG,
+WebP, MP3, WAV or OGG. Audio playback depends on the browser and a user gesture.
+
+```js
+// In an editable arena or Lake project; preload before the synchronous render loop.
+const {scene: ship, animations} = await worldMedia.model('ship.glb');
+const deck = await worldMedia.texture('deck.webp');
+const surf = worldMedia.sound('surf.mp3'); // HTMLAudioElement
+```
+
+`worldMedia.names`, `.blob(name)` and `.url(name)` expose this version's media
+inside the isolated game frame. No unrestricted network access is required.
+Built-in clients with appearance-only editing do not support these imports.
+
+### Arena setup
 Use flat lowercase JavaScript modules, import three or ./name.js, and preserve the
 render/update contract. External URLs and arbitrary npm installs are not supported.
 For worlds with custom physics add a world.json file. Example:

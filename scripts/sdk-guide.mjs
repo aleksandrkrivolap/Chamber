@@ -7,7 +7,12 @@ This directory is the entire editable browser game of one world. Keep the export
 scene.js render(move, {canvas}) interface: it returns update(msg, selfId).
 Three.js r164 is preinstalled as 'three'. Use flat lowercase .js ES modules,
 import local modules as './name.js'. No npm, external URLs, workers, storage or network.
-Only these JS files, optional world.json, server.json and settings.json are published. No host DOM or account access.
+Only these JS files, optional world.json, server.json, assets.json and settings.json are published. No host DOM or account access.
+For hosted world media, call upload_asset for each explicitly selected GLB, PNG, JPG, WebP, MP3, WAV or OGG.
+Merge its name:hash into assets.json (flat JSON object; preserve existing entries). Never invent hashes.
+At module scope use const {scene}=await worldMedia.model("ship.glb"), await worldMedia.texture("deck.webp"),
+or worldMedia.sound("surf.mp3") returning Audio (play on user gesture). No network requests in game code.
+Chamber Cloud: 2 MiB serialized project, 4 MiB/file, 24 MiB of media per release, 32 references.
 The sandbox provides canvas#scene, div#labels, DOM and keyboard/pointer events.
 ## Game direction
 Default to a playable Three.js game, not a web interface. Before editing, design the

@@ -23,6 +23,7 @@ function boot() {
       map.nonce=nonce;
       map.textContent=JSON.stringify({imports});
       document.head.append(map);
+      if(event.data.media)globalThis.worldMedia=(await import(/* @vite-ignore */ 'sdk/media')).library(event.data.media);
       if(imports['sdk/world'])globalThis.world=(await import(/* @vite-ignore */ 'sdk/world')).default;
       if(imports['sdk/assets'])globalThis.assets=(await import(/* @vite-ignore */ 'sdk/assets')).default;
       const entry=Object.keys(imports).find(name=>name==='game/scene.js');

@@ -23,7 +23,7 @@ export function collect(folder) {
   let bytes=0;
   for(const name of readdirSync(folder)) {
     if(name==='settings.json' || name==='SDK.md') continue;
-    if(!['world.json','server.json'].includes(name)&&!moduleName.test(name)) throw Error('Unsupported project file: '+name);
+    if(!['world.json','server.json','assets.json'].includes(name)&&!moduleName.test(name)) throw Error('Unsupported project file: '+name);
     const source=readFile(folder,name);
     bytes+=Buffer.byteLength(source);
     if(bytes>maxProjectBytes || Object.keys(project).length>=maxModules) throw Error('Project too large');

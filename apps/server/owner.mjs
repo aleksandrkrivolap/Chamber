@@ -119,6 +119,7 @@ export function owners(data,origin,update){
      if(!validManifest(b.manifest)||!validProject(b.project))return bad(400,'Invalid SDK project');
      if(Object.values(serverSpec(b.project)?.programs??{}).some(program=>!core({op:'check',program})))return bad(400,'Invalid SDK 4 code');
      const spec=worldSpec(b.project);
+     if(b.project?.['assets.json'])return bad(400,'This host does not provide uploaded media');
      if(spec&&spec.assets!=='none'||serverSpec(b.project)?.mode&&!spec)return bad(400,'Use assets:none and include world.json for match modes');
      run('UPDATE drafts SET manifest=? WHERE world=?',JSON.stringify({...b.manifest,project:b.project}),id);
      return ok({ok:true});

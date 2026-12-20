@@ -1,3 +1,4 @@
+export {uploadAsset,mediaMap,maxMediaBytes,maxMediaTotal} from './media.js';
 export const mutationRoutes = new Map([
   ['/api/agents/upsert', 200], ['/api/agents/delete', 200],
   ['/api/events', 201], ['/api/chats', 201], ['/api/calls', 201],

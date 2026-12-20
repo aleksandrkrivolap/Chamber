@@ -150,7 +150,12 @@ path uses a separate external model login. The direct file path does not.
   0..length. This is a position adapter over the standard arena, not lockstep
   physics. Timing, scores and game-specific rules require explicit server integration.
 - No remote fetch, dynamic imports or third-party servers in the player sandbox.
-  Limit: 512 KiB, 96 modules. Bundle dependencies offline first. HTML pages, Unity
+  Limit: 2 MiB serialized on Chamber Cloud, 96 modules (other hosts may differ).
+  For private media, place the approved file in the project root, call
+  `upload_asset({world,name,confirm:true})`, and merge the returned name:hash
+  into `assets.json`. Include that filename in both inspect and stage.
+  See [World media](../../docs/CREATOR.md#uploaded-media).
+  Bundle dependencies offline first. HTML pages, Unity
   binaries and arbitrary executables cannot be directly published.
 
 `smoke.mjs` is an interactive **real publisher** for a disposable test world.

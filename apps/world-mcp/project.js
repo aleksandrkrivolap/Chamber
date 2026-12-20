@@ -62,7 +62,7 @@ export async function project(root,{entry='scene.js',width=20,length=30,include=
   let bytes=0;
   for(const name of queue){
     if(Object.hasOwn(files,name))continue;
-    if(!moduleName.test(name)&&!['server.json','world.json'].includes(name))throw Error('Unsupported filename: '+name);
+    if(!moduleName.test(name)&&!['server.json','world.json','assets.json'].includes(name))throw Error('Unsupported filename: '+name);
     const path=join(base,name),stat=lstatSync(path);
     bytes+=stat.size;
     if(!stat.isFile()||stat.nlink!==1||realpathSync(path)!==path||bytes>maxProjectBytes||Object.keys(files).length>=maxModules)
@@ -85,7 +85,7 @@ export async function project(root,{entry='scene.js',width=20,length=30,include=
     files['release.js']='export const version=1;';
     files['world.json']??=JSON.stringify({sdk:2,assets:'none',rules:{walk:12,acceleration:80,braking:90},colliders:[]});
   }
-  if(!validProject(files))throw Error('Invalid SDK project: check JSON rules, 96 files and 512 KiB maximum.');
+  if(!validProject(files))throw Error('Invalid SDK project: check JSON rules, 96 files and 2 MiB maximum.');
   for(const program of Object.values(serverSpec(files)?.programs??{}))
     if(!core({op:'check',program}))throw Error('Invalid SDK 4 program, trap or budget exceeded');
   return files;

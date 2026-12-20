@@ -73,6 +73,8 @@ never installs dependencies, modifies a project or publishes anything.
 | --- | --- |
 | `guide` | Target versions, public source links and inline SDK instructions. Optional `world` and `draft: true` select the actual target. |
 | `worlds` | List owned worlds. Use the ID, not the display name, in follow-up calls. Includes version, `listed`, `cloneable` and the custom `preview` URL or `null`. |
+| `upload_asset` | Upload private game media: `world`, `name`, and raw base64 `data` (4 MiB decoded). Merge name:hash into `assets.json` when staging. Use the local bridge for large files instead of passing base64 through chat. |
+| `list_assets` | List the owner's uploaded media for one world. See [Uploaded media](CREATOR.md#uploaded-media) for the runtime API. |
 | `review` | Inspect the live version, settings, files, history and draft job. Pass `file` to read source or `draft: true` to inspect a completed draft. |
 | `create` | Create a private world by name. Optional `source`: an owned world ID or a public template that allows cloning. |
 | `stage` | Save a private draft using `world`, reviewed `base`, `prompt` and `files`. Send complete contents of changed files only. Include the current `job` when revising a draft. For a speed-only edit, pass `files: {}` and integer `speed` from 60 to 140. |

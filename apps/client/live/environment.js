@@ -20,7 +20,7 @@ async function modules(files) {
   const result = {};
   const spec=worldSpec(files);
   for (const [name,source] of Object.entries(files)) {
-    if(name==='world.json'||name==='server.json')continue;
+    if(name.endsWith('.json'))continue;
     let code = source;
     for (const {s,e,n,d} of parse(source)[0].reverse()) {
       if (d !== -1 || !n || !(n === 'three' || (n.startsWith('./') && Object.hasOwn(files,n.slice(2)))))
@@ -112,18 +112,19 @@ export function sandbox(parent,{preview=false,watching=false,pointerLock=false,m
       move(data.x,data.z);
     }
   };
-  async function start(files) {
+  async function start(files,world) {
     const sources=await modules(files);
+    const media=files['assets.json']?await (await import('./media.js')).gameMedia(files,world,sources):null;
     grove=!!files['world.json']||files['old-growth.js']==='// old-growth-v1';
     if (dead) return;
     let sent=false;
     frame.onload=()=>{
       if (sent) return fail();
       sent=true;
-      frame.contentWindow.postMessage({sources,watching},'*',[port2]);
+      frame.contentWindow.postMessage({sources,watching,media},'*',[port2]);
     };
     frame.srcdoc=`<!doctype html><meta charset="utf-8">
-      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}' blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}' blob: ${sources['sdk/meshopt']?"'wasm-unsafe-eval'":''}; style-src 'unsafe-inline'; img-src data: blob:; connect-src blob:; media-src blob:; worker-src 'none'; base-uri 'none'; form-action 'none'">
       <style>
       body{margin:0;overflow:hidden;background:#112324;color:white;font:14px system-ui;--mint:#55f4d1;--gold:#ffbf50}
       #scene,#labels{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
@@ -139,7 +140,7 @@ export function sandbox(parent,{preview=false,watching=false,pointerLock=false,m
   return {frame,push,start,dispose,fail,input};
 }
 
-export function previewProject(parent,manifest,ready,failed) {
+export function previewProject(parent,manifest,ready,failed,world) {
   const {project,...settings}=manifest;
   let x=0,z=1,tx=x,tz=z;
   const rules=previewRules(project);
@@ -165,7 +166,7 @@ export function previewProject(parent,manifest,ready,failed) {
   }
   tick();
   const timer=setInterval(tick,100);
-  game.start(project).catch(game.fail);
+  game.start(project,world).catch(game.fail);
   return ()=>{clearInterval(timer);game.dispose();};
 }
 
@@ -215,7 +216,7 @@ export function environmentPlayer(world,move,renderBase,notify) {
     candidate.push(welcome,welcome.id);
     fetch('/v1/environment',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({world,version:target,sdk:2})}).then(r=>r.json())
-      .then(({files})=>candidate.start(files)).catch(candidate.fail);
+      .then(({files})=>candidate.start(files,world)).catch(candidate.fail);
   }
   return (msg,id)=>{
     if(msg.type==='welcome') {
