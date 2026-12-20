@@ -102,6 +102,14 @@ export function sandbox(parent,{preview=false,watching=false,pointerLock=false,m
       ready();
     }
     if(watching)return;
+    if(data?.type==='gnt.voice.position' && active && !preview && frame.classList.contains('active')){
+      const {x,y,anchor}=data;
+      if((anchor==='agent'||anchor==='user')&&Number.isFinite(x)&&Number.isFinite(y)){
+        const rect=frame.getBoundingClientRect();
+        window.dispatchEvent(new CustomEvent('gnt.voice.position',{detail:{anchor,x:rect.left+x,y:rect.top+y}}));
+      }
+      return;
+    }
     if(data?.type==='gnt.agent.select' && active && !preview && frame.classList.contains('active') && typeof data.label==='string' && data.label.length<=100){
       window.dispatchEvent(new CustomEvent('gnt.agent.select',{detail:{label:data.label}}));
       return;
@@ -196,9 +204,9 @@ export function environmentPlayer(world,move,renderBase,notify) {
   window.addEventListener('blur',blur);
   document.addEventListener('focusin',blur);
   let voiceState;
-  const baseVoice=agentVoice(m=>window.dispatchEvent(new CustomEvent(m.type,{detail:{label:m.label}})));
+  const baseVoice=agentVoice(m=>{if(!current)window.dispatchEvent(new CustomEvent(m.type,{detail:m}))});
   window.addEventListener('gnt.voice.state',({detail})=>{
-    voiceState={type:'gnt.voice.state',label:detail.label,phase:detail.phase};
+    voiceState={type:'gnt.voice.state',label:detail.label,phase:detail.phase,anchor:detail.anchor,live:detail.live};
     baseVoice(voiceState);current?.input(voiceState);
   });
   window.dispatchEvent(new Event('gnt.voice.ready'));
