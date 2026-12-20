@@ -14,7 +14,7 @@ export function previewRules(project){
 
 let library;
 const catalogs=new Map();
-async function modules(files) {
+async function modules(files,catalog) {
   if (!validProject(files)) throw Error('Invalid project');
   await init;
   const result = {};
@@ -37,11 +37,12 @@ async function modules(files) {
   if(spec)result['sdk/world']='export default '+JSON.stringify(spec);
   if(['nature','lunar'].includes(spec?.assets)||files['old-growth.js']==='// old-growth-v1'){
     const pack=spec?.assets==='lunar'?'lunar':'nature';
-    if(!catalogs.has(pack))catalogs.set(pack,fetch('/'+pack+'-v1.json',{cache:'no-store'}).then(async r=>{
+    const url='/'+pack+'-v1.json'+(catalog?'?catalog='+encodeURIComponent(catalog):'');
+    if(!catalogs.has(url))catalogs.set(url,fetch(url,{cache:'no-store'}).then(async r=>{
       if(!r.ok)throw Error('World assets unavailable');
       return JSON.stringify(await r.json());
-    }).catch(e=>{catalogs.delete(pack);throw e;}));
-    const art=await catalogs.get(pack);
+    }).catch(e=>{catalogs.delete(url);throw e;}));
+    const art=await catalogs.get(url);
     if(spec)result['sdk/assets']=assetModule+'\nexport default await catalog('+art+');';
     else result.three+='\nglobalThis.groveAssets='+art+';\n';
   }
@@ -112,8 +113,8 @@ export function sandbox(parent,{preview=false,watching=false,pointerLock=false,m
       move(data.x,data.z);
     }
   };
-  async function start(files,world) {
-    const sources=await modules(files);
+  async function start(files,world,catalog) {
+    const sources=await modules(files,catalog);
     const media=files['assets.json']?await (await import('./media.js')).gameMedia(files,world,sources):null;
     grove=!!files['world.json']||files['old-growth.js']==='// old-growth-v1';
     if (dead) return;
@@ -216,7 +217,7 @@ export function environmentPlayer(world,move,renderBase,notify) {
     candidate.push(welcome,welcome.id);
     fetch('/v1/environment',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({world,version:target,sdk:2})}).then(r=>r.json())
-      .then(({files})=>candidate.start(files,world)).catch(candidate.fail);
+      .then(({files,catalog})=>candidate.start(files,world,catalog)).catch(candidate.fail);
   }
   return (msg,id)=>{
     if(msg.type==='welcome') {
