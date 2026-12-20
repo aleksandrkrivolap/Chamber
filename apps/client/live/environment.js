@@ -1,3 +1,5 @@
+import voiceSource from './agent-voice.js?raw';
+import {agentVoice} from './agent-voice.js';
 import { init, parse } from 'es-module-lexer';
 import { resolveProjectImport, validProject } from '../../../packages/protocol/project.js';
 import { rocks } from '../../../packages/protocol/arena.js';
@@ -100,6 +102,10 @@ export function sandbox(parent,{preview=false,watching=false,pointerLock=false,m
       ready();
     }
     if(watching)return;
+    if(data?.type==='gnt.agent.select' && active && !preview && frame.classList.contains('active') && typeof data.label==='string' && data.label.length<=100){
+      window.dispatchEvent(new CustomEvent('gnt.agent.select',{detail:{label:data.label}}));
+      return;
+    }
     if(active && data?.type==='action' && typeof data.name==='string' && /^[a-z][a-z0-9_]{0,31}$/.test(data.name)){
       action?.(data.name);
       return;
@@ -134,7 +140,7 @@ export function sandbox(parent,{preview=false,watching=false,pointerLock=false,m
       #labels{pointer-events:none;overflow:hidden}
       #labels span{position:absolute;font:bold 11px system-ui;padding:3px 6px;border-radius:4px;background:#102021df;white-space:nowrap}
       </style><body><canvas id="scene"></canvas><div id="labels"></div>
-      <script nonce="${nonce}">${gameInput}\n${bootstrap}<\/script>`;
+      <script nonce="${nonce}">${gameInput}\n${voiceSource.replace('export function','function')}\n${bootstrap}<\/script>`;
     parent.append(frame);
   }
   function input(msg) {
@@ -189,6 +195,13 @@ export function environmentPlayer(world,move,renderBase,notify) {
   const blur=()=>current?.input({type:'blur'});
   window.addEventListener('blur',blur);
   document.addEventListener('focusin',blur);
+  let voiceState;
+  const baseVoice=agentVoice(m=>window.dispatchEvent(new CustomEvent(m.type,{detail:{label:m.label}})));
+  window.addEventListener('gnt.voice.state',({detail})=>{
+    voiceState={type:'gnt.voice.state',label:detail.label,phase:detail.phase};
+    baseVoice(voiceState);current?.input(voiceState);
+  });
+  window.dispatchEvent(new Event('gnt.voice.ready'));
   function activate(target,pointerLock) {
     const candidate=sandbox(document.body,{
       pointerLock,
@@ -196,6 +209,7 @@ export function environmentPlayer(world,move,renderBase,notify) {
       move, ready:()=>{
         current?.dispose();
         current=candidate;
+        if(voiceState)current.input(voiceState);
         pending=null;
         version=target;
         nextHeartbeat=0;

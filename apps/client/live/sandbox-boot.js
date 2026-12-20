@@ -5,6 +5,7 @@ function boot() {
     if (event.source!==parent || !event.ports[0]) return;
     window.removeEventListener('message',start);
     const port=event.ports[0];
+    const voice=agentVoice(m=>port.postMessage(m));
     const fail=()=>port.postMessage({type:'failed'});
     window.addEventListener('error',event=>{
       // Resizing the Studio dock may defer a layout notification by one frame.
@@ -33,6 +34,7 @@ function boot() {
       const update=render(watching?null:(x,z)=>port.postMessage({type:'move',x,z}),{watching,control,action,canvas:document.querySelector('canvas')});
       let first=true;
       port.onmessage=({data:{msg,id}})=>{
+        if(msg.type==='gnt.voice.state'){voice(msg);return}
         if(watching && msg.type==='draw'){
           update.draw?.(performance.now());
           return;
