@@ -1,8 +1,8 @@
 // Protocol, physics and server rule versions are independent.
-export const serverSDKs=Object.freeze([3,4]);
+export const serverSDKs=Object.freeze([3,4,5]);
 export const repository='https://github.com/aleksandrkrivolap/Chamber';
 export const sdkDocs=repository+'/blob/main/docs/CREATOR.md';
-export const policy='For new games use the latest compatible server SDK. Use SDK 4 for programmable action or race scoring, SDK 3 for harvest, automatic actions, sites or special modes. world.json is physics SDK 2, not a server version. Preserve existing games and clones unless migration is requested.';
+export const policy='For new games use the latest compatible server SDK. SDK 5 combines SDK 3 rules and SDK 4 scoring programs with optional private server/physics.json for character movement. world.json stays physics SDK 2. Preserve existing games and clones unless migration is requested.';
 
 export function sdkInfo(hostVersions,current=null){
   const supported=Array.isArray(hostVersions)
@@ -15,7 +15,8 @@ export function sdkInfo(hostVersions,current=null){
     recommended:current!==null?(compatible.includes(current)?current:null):(updateRequired?null:compatible.at(-1)??null),
     guidance:!latest?'Host SDK support unverified. Check /health before upload.':
       updateRequired?'Host supports a newer SDK. Update the local Chamber checkout and restart MCP before porting a new game.':
-      !compatible.length?'No compatible SDK. Update the bridge or host.':policy};
+      !compatible.length?'No compatible SDK. Update the bridge or host.':
+      compatible.includes(5)?policy:'Use only compatible SDKs. SDK 3 rules and SDK 4 scoring are separate from world.json physics SDK 2. Preserve existing games.'};
 }
 
 export function sdkInstructions(info){

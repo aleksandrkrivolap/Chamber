@@ -36,6 +36,8 @@ test('a running bridge refreshes the host SDK and blocks a stale import before r
   assert.equal(report.sdk.recommended,4);
   await call('login');
   sdk=[3,4,5];
+  assert.equal(JSON.parse((await call('guide')).content[0].text).sdk.latest,5);
+  sdk=[3,4,5,6];
   const result=await call('release',{world:'demo',base:0,job,confirm:true});
   assert.equal(result.isError,true);
   assert.match(result.content[0].text,/newer SDK/);
@@ -47,9 +49,9 @@ test('SDK negotiation accounts for offline, legacy and newer hosts',()=>{
   assert.equal(sdkInfo([3]).recommended,3);
   assert.equal(sdkInfo([4,3],3).recommended,3);
   assert.equal(sdkInfo([3],4).recommended,null);
-  const future=sdkInfo([4,5,3,'unexpected']);
+  const future=sdkInfo([4,5,6,3,'unexpected']);
   assert.equal(future.updateRequired,true);
-  assert.equal(future.latest,5);
+  assert.equal(future.latest,6);
   assert.equal(future.recommended,null);
   assert.match(sdkInstructions(future),/Chamber\/blob\/main\/docs\/CREATOR.md/);
 });

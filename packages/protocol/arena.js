@@ -159,9 +159,11 @@ export class Arena {
     }
     if(this.sim.grove && m?.type==='run'){
       if(!Number.isSafeInteger(m.seq)||m.seq<=p.seq||![m.x,m.z].every(v=>Number.isFinite(v)&&Math.abs(v)<=1)
-          || typeof m.fast!=='boolean'||typeof m.jump!=='boolean')return;
+          || typeof m.fast!=='boolean'||typeof m.jump!=='boolean'
+          || (m.thrust!==undefined && typeof m.thrust!=='boolean'))return;
       p.seq=m.seq;
-      if(m.x||m.z||m.jump)this.match?.ready(id,now);
+      m.thrust??=false;
+      if(m.x||m.z||m.jump||m.thrust)this.match?.ready(id,now);
       this.sim.run(id,m);
       return;
     }
@@ -271,7 +273,7 @@ export class Arena {
     const roster = this.rosterChanged || this.frame % (HZ * 5) === 0
       ? Array.from(this.players.values()).filter(p=>!this.waiting?.has(p.id)).map(({ id, label, kind }) => ({ id, label, kind })) : undefined;
     this.rosterChanged = false;
-    for (const { socket, cell, identity, account, kind } of this.players.values()) {
+    for (const { id, socket, cell, identity, account, kind } of this.players.values()) {
       if (socket.readyState !== 1 || socket.bufferedAmount > 65536) continue;
       if (!frames.has(cell)) {
         const players = [];
@@ -300,11 +302,17 @@ export class Arena {
       }
       try {
         const frame=frames.get(cell);
-        // The serialized cell is shared. Attach private progress only after lookup.
+        // The serialized cell is shared. Attach recipient-only state after lookup.
+        let extra='';
+        const pack=this.sim.jetpack?.(id);
+        if(pack && Number.isFinite(pack.fuel)){
+          const jetpack={fuel:Math.max(0,Math.min(1,pack.fuel)),active:pack.active===true};
+          extra+=',"player":'+JSON.stringify({jetpack});
+        }
         if(this.game && account && kind==='human'){
-          const progress=JSON.stringify(this.game.snapshot(identity));
-          socket.send(frame.slice(0,-1)+',"progress":'+progress+'}');
-        }else socket.send(frame);
+          extra+=',"progress":'+JSON.stringify(this.game.snapshot(identity));
+        }
+        socket.send(extra ? frame.slice(0,-1)+extra+'}' : frame);
       } catch {
         /* close event handles cleanup */
       }

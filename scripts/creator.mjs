@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
 import { schema, validManifest } from '../packages/protocol/manifest.js';
 import { editProject } from './edit-project.mjs';
+import { serverSDKs } from '../packages/protocol/sdk-discovery.js';
 import { cli, decide, listModels, modelArgs, selectModel } from './codex-models.mjs';
 
 const [action, address, world, job] = process.argv.slice(2);
@@ -76,7 +77,7 @@ function serve() {
     } catch {return respond({},400);}
     if (!data) return respond({},400);
     if (req.url==='/status') {
-      return respond({protocol:2,sdk:3,browserAgent:1,cancelGenerate:true,busy,connected:!!data.deviceId && data.deviceId===deviceId() && loggedIn()});
+      return respond({protocol:2,sdk:3,serverSDKs,browserAgent:1,cancelGenerate:true,busy,connected:!!data.deviceId && data.deviceId===deviceId() && loggedIn()});
     }
     if (busy) return respond({error:'Local Codex is busy. Try again shortly.'},409);
     busy=true;
@@ -143,7 +144,7 @@ async function generate(world,job,selection,signal) {
     if(local.origin!==url.origin||!/^\w{64}$/.test(local.key))throw Error('Owner file must match the configured host');
     key=local.key;
   }else key=readFileSync(device,'utf8');
-  const task = await call('read',{world,job,protocol:2,sdk:3},key);
+  const task = await call('read',{world,job,protocol:2,sdk:3,serverSDKs},key);
   if (!task.live?.manifest || typeof task.prompt !== 'string') throw Error('Invalid draft');
   console.log('Generating for',url.origin,world);
   if (task.room==='arena') {

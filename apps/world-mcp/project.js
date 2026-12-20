@@ -1,7 +1,7 @@
 import {readFileSync,lstatSync,realpathSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {init,parse} from 'es-module-lexer';
-import {validProject,moduleName,maxModules,maxProjectBytes} from '../../packages/protocol/project.js';
+import {validProject,validProjectPath,resolveProjectImport,maxModules,maxProjectBytes} from '../../packages/protocol/project.js';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {core} from '../../packages/protocol/node-core.js';
@@ -49,34 +49,49 @@ export function render(move,{canvas,watching}){
 }
 
 // Parse the dependency graph as data. Never load project modules in the MCP process.
-export async function project(root,{entry='scene.js',width=20,length=30,include=[]}={}){
+export async function project(root,{entry='scene.js',width=20,length=30,include=[],files:patch={},remove=[]}={}){
   await init;
-  const files=Object.create(null),queue=[entry,...include],native=entry==='scene.js';
+  const files=Object.create(null),queue=[entry,...include,...Object.keys(patch)],native=entry==='scene.js';
+  const excluded=new Set(remove);
+  if(excluded.size!==remove.length||remove.some(name=>!validProjectPath(name)||name==='scene.js'||name==='release.js'))
+    throw Error('Invalid or duplicate removal');
   if(native){
     queue.push('release.js');
-    if(!include.includes('server.json')&&existsSync(join(root,'server.json')))
-      throw Error('Explicitly include server.json to preserve existing rules. Review the file before upload.');
+    for(const name of ['server.json','server/physics.json']){
+      if(!queue.includes(name)&&!excluded.has(name)&&existsSync(join(root,name)))
+        throw Error('Explicitly include '+name+' to preserve existing rules. Review the file before upload.');
+    }
   }
-  else if(!moduleName.test(entry)||entry==='release.js')throw Error('Use a game module exporting mount(canvas, network)');
+  else if(!validProjectPath(entry)||!entry.endsWith('.js')||entry==='release.js')throw Error('Use a game module exporting mount(canvas, network)');
   const base=realpathSync(root);
   let bytes=0;
   for(const name of queue){
     if(Object.hasOwn(files,name))continue;
-    if(!moduleName.test(name)&&!['server.json','world.json','assets.json'].includes(name))throw Error('Unsupported filename: '+name);
-    const path=join(base,name),stat=lstatSync(path);
-    bytes+=stat.size;
-    if(!stat.isFile()||stat.nlink!==1||realpathSync(path)!==path||bytes>maxProjectBytes||Object.keys(files).length>=maxModules)
-      throw Error('Not a regular project file or exceeds SDK limits: '+name);
-    const src=files[name]=readFileSync(path,'utf8');
+    if(!validProjectPath(name))throw Error('Unsupported filename: '+name);
+    if(excluded.has(name))throw Error('Cannot remove a supplied or imported file: '+name);
+    if(Object.keys(files).length>=maxModules)throw Error('Too many project files');
+    if(Object.hasOwn(patch,name)){
+      bytes+=Buffer.byteLength(patch[name]);
+      if(bytes>maxProjectBytes)throw Error('Project exceeds SDK limits');
+      files[name]=patch[name];
+    }else{
+      const path=join(base,name),stat=lstatSync(path);
+      bytes+=stat.size;
+      if(!stat.isFile()||stat.nlink!==1||realpathSync(path)!==path||bytes>maxProjectBytes)
+        throw Error('Not a regular project file or exceeds SDK limits: '+name);
+      files[name]=readFileSync(path,'utf8');
+    }
+    const src=files[name];
     if(!name.endsWith('.js'))continue;
     const checked=spawnSync(process.execPath,['--check','--input-type=module'],{input:src,timeout:4000});
     if(checked.status!==0)throw Error('Syntax error in '+name);
     const [imports,exports]=parse(src);
     if(name===entry&&!exports.some(e=>e.n===(native?'render':'mount')))throw Error('Entry must export '+(native?'render':'mount'));
     for(const {n,d} of imports){
-      if(d!==-1||!n||n!=='three'&&!(n.startsWith('./')&&moduleName.test(n.slice(2))))
-        throw Error('Bundle unsupported import in '+name+': '+(n||'dynamic')+'. Only three and flat local JS imports are supported.');
-      if(n!=='three')queue.push(n.slice(2));
+      if(d===-1&&n==='three')continue;
+      const dependency=d===-1&&resolveProjectImport(name,n);
+      if(!dependency)throw Error('Bundle unsupported import in '+name+': '+(n||'dynamic')+'. Only three and relative project JS imports are supported.');
+      queue.push(dependency);
     }
   }
   if(!native){
@@ -87,6 +102,6 @@ export async function project(root,{entry='scene.js',width=20,length=30,include=
   }
   if(!validProject(files))throw Error(`Invalid SDK project: check JSON rules, ${maxModules} files and ${maxProjectBytes/1048576} MiB maximum.`);
   for(const program of Object.values(serverSpec(files)?.programs??{}))
-    if(!core({op:'check',program}))throw Error('Invalid SDK 4 program, trap or budget exceeded');
+    if(!core({op:'check',program}))throw Error('Invalid scoring program, trap or budget exceeded');
   return files;
 }

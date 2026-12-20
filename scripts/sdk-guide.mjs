@@ -1,14 +1,35 @@
 import {limitsGuide} from '../packages/protocol/limits.js';
-import {policy,sdkDocs} from '../packages/protocol/sdk-discovery.js';
+import {policy,sdkDocs,sdkInfo} from '../packages/protocol/sdk-discovery.js';
+
+export function projectCapabilities(versions,project) {
+  const physics=JSON.parse(project?.['server/physics.json']??'null');
+  const rules=JSON.parse(project?.['server.json']??'null');
+  const info=sdkInfo(versions,rules?.sdk);
+  const sdk5=info.compatible.includes(5);
+  return {...info,project:{
+    moduleRoots:sdk5?['.','client/','shared/']:['.'],
+    privateFiles:sdk5?['server.json','server/physics.json']:info.compatible.length?['server.json']:[],
+    worldSDK:project?.['world.json']?2:null,
+    canAddPhysics:sdk5&&rules?.sdk===5&&!!project?.['world.json']&&!rules.race&&rules.mode!=='orbit',
+    physicsConfigured:!!physics,
+    jetpackConfigured:!!physics?.jetpack,
+    movementProgramConfigured:!!physics?.program
+  }};
+}
 
 export const guide = `# Arena environment
 ${policy}
 Public contract: ${sdkDocs}
 This directory is the entire editable browser game of one world. Keep the exported
 scene.js render(move, {canvas}) interface: it returns update(msg, selfId).
-Three.js r164 is preinstalled as 'three'. Use flat lowercase .js ES modules,
-import local modules as './name.js'. No npm, external URLs, workers, storage or network.
-Only these JS files, optional world.json, server.json, assets.json and settings.json are published. No host DOM or account access.
+Keep scene.js and release.js at the root. Three.js r164 is preinstalled as 'three'.
+Use lowercase .js ES modules, flat or (SDK 5) nested under client/ and shared/.
+Use static relative imports with extensions, e.g. './client/hud.js' and '../shared/math.js'.
+No npm, external URLs, workers, storage or network. No host DOM or account access.
+Optional root world.json and assets.json are for the game. server.json and server/physics.json
+are private host data, never import them. settings.json is a local companion file, not project source.
+Review by exact path. To rename, update all imports, add the new path and explicitly
+remove the old one in the same draft. Review the resulting draft before asking to release.
 For hosted world media, call upload_asset for each explicitly selected GLB, PNG, JPG, WebP, MP3, WAV or OGG.
 Merge its name:hash into assets.json (flat JSON object; preserve existing entries). Never invent hashes.
 At module scope use const {scene}=await worldMedia.model("ship.glb"), await worldMedia.texture("deck.webp"),
@@ -47,6 +68,21 @@ Nearby players only. Player 0 is the courier. Each tab controls its own numeric 
 Pickups (24 slots) disappear near players, respawn after 30s by default. A disappearance
 can drive pickup VFX at the previous position. harvested is the shared cumulative
 count. For personal progress use server.json. No fake server results.
+## World SDK 5: combined rules and optional character physics
+Only on a compatible host. server.json example: {"sdk":5,"actions":{}}.
+Use SDK 3 rules including pulse, with optional SDK 4 scoring programs. Keep world.json at sdk:2.
+With both files present, optional server/physics.json for character movement (not race or orbit).
+Include one or more of airAcceleration, jetpack and program. Example:
+{"airAcceleration":12,"jetpack":{"thrust":20,"maxRiseSpeed":7,"fuelSeconds":15,"rechargeSeconds":30,"maxHeight":24}}
+For jetpacks send control(x,z,fast,jump,thrust) with a fifth boolean held while thrusting,
+including when stationary. Clear thrust on release and blur. Jump remains a press.
+Read msg.player.jetpack={fuel,active} from the authoritative snapshot (fuel fraction 0..1,
+active boolean). Handle missing state. Never simulate authoritative fuel or height locally.
+Optional movement program example: {"program":{"ay":["if", "grounded", 0, 2]}}.
+Outputs ax, ay, az are accelerations. Use r0..r7 for per-player state (read previous tick).
+Inputs: grounded, fast, jump, thrust, fuel, vx, vy, vz, y, dt. Use numbers or arrays
+[op,...args]: abs unary; add, sub, mul, min, max, gt, lt binary; if ternary.
+No JS, eval or Wasm in physics. Keep within 96 expression nodes and depth 10.
 ## World SDK 4: server programs
 Preserve existing programs when editing. SDK 4 has actions or race, plus programs
 mapping action names (finish for races) to hex-encoded, pure Wasm modules.

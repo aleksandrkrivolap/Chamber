@@ -80,7 +80,7 @@ function open(id,live){
  function activate(release){
    const files=release.manifest.project??{},spec=serverSpec(files),physics=worldSpec(files);
    if(spec?.mode==='relay'&&arena.players.size>6||spec?.mode==='orbit'&&arena.players.size>24)throw Error('Room too full');
-   const sim=physics?motor(physics):new Arena(wasm).sim;
+   const sim=physics?motor({...physics,movement:spec?.movement}):new Arena(wasm).sim;
    const game=spec?new Game(spec,store,core):null;
    try{
      if(physics){sim.spawn(9999,0,0);sim.remove(9999)}

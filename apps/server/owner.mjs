@@ -3,7 +3,7 @@ import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {minify} from 'terser';
-import {validProject} from '../../packages/protocol/project.js';
+import {moduleName,validProject} from '../../packages/protocol/project.js';
 import {validManifest,defaults} from '../../packages/protocol/manifest.js';
 import {worldSpec} from '../../packages/protocol/world.js';
 import {serverSpec} from '../../packages/protocol/game.js';
@@ -15,6 +15,7 @@ const random=()=>randomBytes(32).toString('hex');
 const bad=(status=403,error='Access denied')=>({status,body:{error}});
 const ok=body=>({body});
 const hour=3600000;
+const publicFile=name=>name==='world.json'||moduleName.test(name);
 const basic=[{id:'lobby',name:'Emerald Basin'},{id:'coast',name:'Sundown Drive',mode:'coast'}];
 for(const id of rooms)basic.push({id,name:id[0].toUpperCase()+id.slice(1),mode:id,studio:true});
 
@@ -60,7 +61,10 @@ export function owners(data,origin,update){
    if(path==='/v1/environment'){
      if(!admit(b.world,session))return bad();
      const version=get('SELECT files FROM versions WHERE world=? AND v=?',b.world,b.version);
-     return version?ok({files:JSON.parse(version.files)}):bad(404);
+     if(!version)return bad(404);
+     const files=JSON.parse(version.files);
+     for(const name of Object.keys(files))if(!publicFile(name))delete files[name];
+     return ok({files});
    }
    const action=path.slice('/v1/creator/'.length);
    if(action==='local-login'){
@@ -127,7 +131,7 @@ export function owners(data,origin,update){
    if(action==='release'&&draft.manifest){
      const manifest=JSON.parse(draft.manifest),files={};
      for(const [name,source] of Object.entries(manifest.project)){
-       if(name==='server.json')continue;
+       if(!publicFile(name))continue;
        files[name]=name==='world.json'?source:(await minify(source,{module:true,compress:false,format:{comments:false}})).code||'export {};';
      }
      db.exec('BEGIN IMMEDIATE');

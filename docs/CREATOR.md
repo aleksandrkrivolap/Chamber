@@ -95,6 +95,53 @@ authoring files, draft prompts and version history. Never put secrets in game fi
 Hosts with the lunar catalog support dust, dust-n and earth textures.
 Legacy rooms without an environment project support only [settings](../packages/protocol/manifest.js).
 
+## World SDK 5
+
+Check the host's advertised server SDKs before editing. Version numbers are
+independent: use `"sdk":5` in `server.json`, keep `world.json` at physics
+schema 2 and keep the existing transport. No migration is required to play
+an older project. SDK 5 combines SDK 3 rules (including Pulse) with optional
+SDK 4 scoring programs and adds server-authoritative character movement.
+
+Keep `scene.js` and `release.js` at the root. Split browser modules across
+`client/` and `shared/` using relative imports. Neither folder is private.
+The host reads `server.json` and `server/physics.json`; these are excluded
+from the player build. The platform runtime is not an editable game file.
+
+For a character arena with `world.json`, start with
+`{"sdk":5,"actions":{}}` or preserve the existing actions and change only
+the SDK number. Add this optional `server/physics.json` (not for race or orbit):
+
+```json
+{
+  "airAcceleration": 12,
+  "jetpack": {
+    "thrust": 20, "maxRiseSpeed": 7, "maxHeight": 24,
+    "fuelSeconds": 15, "rechargeSeconds": 30
+  }
+}
+```
+
+Send `control(x,z,fast,jump,thrust)` continuously, even at rest. Jump is a
+press; thrust is held. Clear it on release, lost focus and pointer cancellation.
+Render the local player's `msg.player?.jetpack` using `active` and normalized
+`fuel` (0 to 1). The server owns velocity, collisions, fuel and recharge.
+
+For custom acceleration add a `program`, e.g.
+`{"program":{"ay":["if","grounded",0,2],"r0":["add","r0","dt"]}}`.
+Outputs are `ax`, `ay`, `az` (each clamped to +/-80) and eight per-player
+registers `r0` through `r7`. Expressions read the previous tick's registers,
+`grounded`, `fast`, `jump`, `thrust`, `fuel`, `vx`, `vy`, `vz`, `y`, and `dt`.
+Use numeric literals or arrays with unary `abs`, binary `add sub mul min max gt lt`
+or ternary `if`. The total budget is 96 nodes and depth 10. Server JavaScript
+and unrestricted file access are not supported.
+
+In hosted MCP use `review` first, then `stage` the client and physics together
+against that base. Use `files` for new or replacement sources and `remove` for
+explicit deletions. Inspect the draft before confirming `release`. In World
+Agent use the same paths with `edit_files`, preview, then publish. Check the
+live version after rejoining; preview movement runs separately from live play.
+
 ## World SDK 4
 
 An opt-in extension for server scoring, not arbitrary server scripts.

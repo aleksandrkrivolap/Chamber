@@ -1,4 +1,5 @@
-// SDK 3: only the host interprets this file. No JS, SQL or user-selected storage keys.
+import {movementSpec} from './motion.js';
+// Only the host interprets this file. No JS, SQL or user-selected storage keys.
 const key = s => typeof s === 'string' && /^[a-z][a-z0-9_]{0,31}$/.test(s) && !Object.hasOwn(Object.prototype,s);
 const int = (v,min,max) => Number.isSafeInteger(v) && v>=min && v<=max;
 const object = x => x && typeof x==='object' && !Array.isArray(x);
@@ -22,16 +23,22 @@ function zones(rows,door){
     (door ? Math.abs(row[2])<=7&&row[3]>=.75&&row[3]<=3 : row[2]>=.1&&row[2]<=8)));
 }
 export function serverSpec(files) {
-  if(!Object.hasOwn(files,'server.json'))return null;
+  if(!Object.hasOwn(files,'server.json')){
+    if(Object.hasOwn(files,'server/physics.json'))throw Error('Movement requires server.json');
+    return null;
+  }
   const def=JSON.parse(files['server.json']);
   const v4=def?.sdk===4;
-  if(v4&&(!fields(def,['sdk','actions','programs','race'])||!object(def.programs)||
+  const v5=def?.sdk===5;
+  if((v4 || (v5 && def.programs!==undefined))&&((v4&&!fields(def,['sdk','actions','programs','race']))||!object(def.programs)||
     !Object.keys(def.programs).length||Object.keys(def.programs).length>8||
     !Object.entries(def.programs).every(([k,hex])=>key(k)&&typeof hex==='string'&&
       hex.length<=8192&&/^0061736d01000000(?:[a-f0-9]{2})+$/.test(hex)&&
       (def.race?k==='finish':Object.hasOwn(def.actions??{},k)))))
     throw Error('Invalid SDK 4 program');
-  const s=v4?{sdk:3,actions:def.actions,race:def.race}:def;
+  // Validate the same gameplay contract for SDK 5, including special modes.
+  const s=v4?{sdk:3,actions:def.actions,race:def.race}:v5?{...def,sdk:3}:def;
+  if(v5)delete s.programs;
   if(!fields(s,['sdk','harvest','actions','automatic','agents','sites','pickupSeconds','mode','race','doors','medkits']) || s.sdk!==3 ||
     (s.race!==undefined && (!fields(s,['sdk','actions','race']) || Object.hasOwn(files,'world.json') ||
       !fields(s.actions,[]) || !fields(s.race,['gates','countdownMs']) ||
@@ -58,7 +65,8 @@ export function serverSpec(files) {
           (Object.keys(r.cost??{}).length || Object.keys(r.spendShared??{}).length);
       }))))
     throw Error('Invalid server.json. Check SDK 3 rules in SDK.md.');
-  return def;
+  const movement=movementSpec(files,def);
+  return movement?{...def,movement}:def;
 }
 
 const contains=(bag,needs)=>Object.entries(needs??{}).every(([k,n])=>(bag[k]??0)>=n);

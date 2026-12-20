@@ -1,5 +1,5 @@
 import { init, parse } from 'es-module-lexer';
-import { validProject } from '../../../packages/protocol/project.js';
+import { resolveProjectImport, validProject } from '../../../packages/protocol/project.js';
 import { rocks } from '../../../packages/protocol/arena.js';
 import bootstrap from './sandbox-boot.js?raw';
 import gameInput from '../game-input.js?raw';
@@ -20,12 +20,14 @@ async function modules(files,catalog) {
   const result = {};
   const spec=worldSpec(files);
   for (const [name,source] of Object.entries(files)) {
-    if(name.endsWith('.json'))continue;
+    if(!name.endsWith('.js'))continue;
     let code = source;
     for (const {s,e,n,d} of parse(source)[0].reverse()) {
-      if (d !== -1 || !n || !(n === 'three' || (n.startsWith('./') && Object.hasOwn(files,n.slice(2)))))
-        throw Error('Unsupported import in '+name);
-      if (n !== 'three') code = code.slice(0,s)+'game/'+n.slice(2)+code.slice(e);
+      if (d !== -1) throw Error('Unsupported import in '+name);
+      if (n === 'three') continue;
+      const path = resolveProjectImport(name,n);
+      if (!path || !Object.hasOwn(files,path)) throw Error('Unsupported import in '+name+': '+n);
+      code = code.slice(0,s)+'game/'+path+code.slice(e);
     }
     result['game/'+name]=code;
   }
@@ -104,7 +106,7 @@ export function sandbox(parent,{preview=false,watching=false,pointerLock=false,m
     }
     if(active && grove && data?.type==='run' && [data.x,data.z].every(v=>Number.isFinite(v)&&Math.abs(v)<=1)){
       if(performance.now()-windowStart>=1000){burst=0;windowStart=performance.now()}
-      if(++burst<=60)move(0,0,{x:data.x,z:data.z,fast:!!data.fast,jump:!!data.jump});
+      if(++burst<=60)move(0,0,{x:data.x,z:data.z,fast:!!data.fast,jump:!!data.jump,thrust:data.thrust===true});
       return;
     }
     if (active && data?.type==='move' && performance.now()-lastMove>=32 &&

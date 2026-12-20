@@ -97,6 +97,7 @@ These are hosted worlds. The [open-source engine](docs/ARCHITECTURE.md) includes
 | Layer | Responsibility |
 | :--- | :--- |
 | [Browser client](apps/client/live) | Three.js draws the scene and sends player input over WebSocket. Published browser code runs in a sandboxed frame. |
+| [World SDK 5](docs/CREATOR.md#world-sdk-5) | Character physics, held thrust and per-player movement programs on compatible hosts. |
 | [Native server](apps/server/src) | Rust owns WebSockets, admission, the lobby and, in native mode, Studio and supported custom rooms. Compatibility mode adds a Node bridge for broader world support. |
 | [Shared Rust core](packages/core) | Native and Wasm transitions, ordered gates and [SDK 4 scoring](docs/CREATOR.md#world-sdk-4). |
 | [Edge server](apps/worker/live.js) | A Durable Object owns each arena. It simulates movement, resolves interactions and broadcasts frames. |

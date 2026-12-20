@@ -28,7 +28,7 @@ function boot() {
       if(imports['sdk/assets'])globalThis.assets=(await import(/* @vite-ignore */ 'sdk/assets')).default;
       const entry=Object.keys(imports).find(name=>name==='game/scene.js');
       const {render}=await import(/* @vite-ignore */ entry);
-      const control=(x,z,fast,jump)=>port.postMessage({type:'run',x,z,fast,jump});
+      const control=(x,z,fast,jump,thrust=false)=>port.postMessage({type:'run',x,z,fast,jump,thrust});
       const action=name=>port.postMessage({type:'action',name});
       const update=render(watching?null:(x,z)=>port.postMessage({type:'move',x,z}),{watching,control,action,canvas:document.querySelector('canvas')});
       let first=true;
