@@ -73,6 +73,8 @@ for(const native of [true,false])test(native?'native rejects SDK 5':'compat serv
   });
   const [line]=await once(child.stdout,'data',{signal:t.signal});
   const origin=line.toString().trim().split(' ').at(-1);
+  const health=await (await fetch(origin+'/health')).json();
+  assert.deepEqual(health.sdk,native?[3,4]:[3,4,5]);
   const {key}=JSON.parse(readFileSync(join(data,'owner.json')));
   const post=async(route,body,auth='sdk5-test',cookie='',status=200)=>{
     const res=await fetch(origin+'/v1/'+route,{method:'POST',body:JSON.stringify(body),

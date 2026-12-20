@@ -97,7 +97,9 @@ Legacy rooms without an environment project support only [settings](../packages/
 
 ## World SDK 5
 
-Check the host's advertised server SDKs before editing. Version numbers are
+Check the host's advertised server SDKs before editing. For self-hosted 3D
+projects use the Rust + Node compatibility host (`CHAMBER_COMPAT=1`);
+the native Rust host advertises only SDK 3 and 4. Version numbers are
 independent: use `"sdk":5` in `server.json`, keep `world.json` at physics
 schema 2 and keep the existing transport. No migration is required to play
 an older project. SDK 5 combines SDK 3 rules (including Pulse) with optional

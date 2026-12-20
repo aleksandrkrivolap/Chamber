@@ -19,6 +19,10 @@ description: Adapt a local browser game to GNT/1, stage a private Chamber draft 
    do not silently replace it with client scoring or upload arbitrary Rust.
    For ordered checkpoint duels, see guide.sprint and guide.frames. The
    race preset takes server.json alone and uses built-in movement.
+   SDK 5: for character physics keep world.json at sdk:2 and set server.json
+   to sdk:5 on a compatible host. Include server/physics.json explicitly.
+   Follow guide for movement programs and held thrust. Render fuel from
+   frame.player.jetpack. Use client/ and shared/ for browser modules only.
    SDK 4: use compile_rule for integer WAT, place returned hex under programs
    by action name (or finish for a race), and set sdk:4. Only actions or a
    race, no other presets. Export step(xp, score, sharedScore, xCm, zCm):

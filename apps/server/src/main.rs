@@ -258,7 +258,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let app = Router::new()
         .route(
             "/health",
-            get(move || async move { Json(json!({"protocol":"gnt/1","hz":30,"runtime":if compatibility{"rust+node"}else{"rust"},"sdk":[3,4]})) }),
+            get(move || async move {
+                let (runtime, sdk): (&str, &[u8]) = if compatibility {
+                    ("rust+node", &[3, 4, 5])
+                } else {
+                    ("rust", &[3, 4])
+                };
+                Json(json!({"protocol":"gnt/1","hz":30,"runtime":runtime,"sdk":sdk}))
+            }),
         )
         .route("/.well-known/gnt", get(api))
         .route("/v1/resolve/{world}", get(api))
