@@ -1,3 +1,4 @@
+import {limitsGuide} from '../packages/protocol/limits.js';
 import {policy,sdkDocs} from '../packages/protocol/sdk-discovery.js';
 
 export const guide = `# Arena environment
@@ -12,7 +13,7 @@ For hosted world media, call upload_asset for each explicitly selected GLB, PNG,
 Merge its name:hash into assets.json (flat JSON object; preserve existing entries). Never invent hashes.
 At module scope use const {scene}=await worldMedia.model("ship.glb"), await worldMedia.texture("deck.webp"),
 or worldMedia.sound("surf.mp3") returning Audio (play on user gesture). No network requests in game code.
-Chamber Cloud: 2 MiB serialized project, 4 MiB/file, 24 MiB of media per release, 32 references.
+${limitsGuide}
 The sandbox provides canvas#scene, div#labels, DOM and keyboard/pointer events.
 ## Game direction
 Default to a playable Three.js game, not a web interface. Before editing, design the

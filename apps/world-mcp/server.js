@@ -4,6 +4,7 @@ import {z} from 'zod';
 import {homedir} from 'node:os';
 import {readFileSync,realpathSync,lstatSync} from 'node:fs';
 import {mediaName,maxMediaBytes} from '../../packages/protocol/media.js';
+import {worldLimits} from '../../packages/protocol/limits.js';
 import {join} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -52,8 +53,14 @@ async function call(action,data={}){
     try{headers['x-gnt-creator']=localFile?localKey():readFileSync(join(homedir(),'.chamber-creator',hash(origin)),'utf8')}
     catch{throw Error('Pair Creator on this computer first')}
   }
-  const r=await fetch(origin+'/v1/creator/'+action,{method:'POST',headers,body:JSON.stringify(data),
-    signal:AbortSignal.timeout(25000),redirect:'error'});
+  const upload=action==='upload_asset';
+  const url=new URL('/v1/creator/'+action,origin);
+  if(upload){
+    headers['content-type']='application/octet-stream';
+    url.search=new URLSearchParams({world:data.world,name:data.name});
+  }
+  const r=await fetch(url,{method:'POST',headers,body:upload?data.bytes:JSON.stringify(data),
+    signal:AbortSignal.timeout(upload?120000:25000),redirect:'error'});
   const result=await r.json().catch(()=>({}));
   if(!r.ok)throw Error(result.error||'Portal error '+r.status);
   return result;
@@ -69,15 +76,15 @@ function tool(name,description,inputSchema,handler){
 }
 const world=z.string().regex(/^[a-z0-9-]{1,64}$/),job=z.string().uuid(),base=z.number().int().nonnegative();
 const source={entry:z.string().default('scene.js'),width:z.number().positive().default(20),length:z.number().positive().default(30),
-  include:z.array(z.string()).max(96).default([])};
+  include:z.array(z.string()).max(worldLimits.sourceFiles).default([])};
 const status=world=>call('status',{world});
 tool('list_assets','List private world media previously uploaded.',{world},args=>call('list_assets',args));
 tool('upload_asset','Upload a single approved media file in the project root to this world. Write its returned name:hash into assets.json and include that file in inspect and stage.',
   {world,name:z.string().regex(mediaName),confirm:z.literal(true)},async({world,name})=>{
     const path=join(realpathSync(root),name),stat=lstatSync(path);
     if(!stat.isFile()||stat.nlink!==1||stat.size>maxMediaBytes||realpathSync(path)!==path)
-      throw Error('Expected a regular media file up to 4 MiB in the project root');
-    return call('upload_asset',{world,name,data:readFileSync(path,'base64')});
+      throw Error('Expected a regular media file up to '+maxMediaBytes/1048576+' MiB in the project root');
+    return call('upload_asset',{world,name,bytes:readFileSync(path)});
   });
 if(localFile)tool('request_edit','Create an owner job for the local Creator CLI. Does not run Codex or publish.',{
   world,base,prompt:z.string().min(1).max(4000)

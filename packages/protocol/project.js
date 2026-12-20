@@ -2,8 +2,10 @@
 import {worldSpec} from './world.js';
 import {serverSpec} from './game.js';
 import {mediaMap} from './media.js';
-export const maxProjectBytes = 2 * 1024 * 1024;
-export const maxModules = 96;
+import {worldLimits} from './limits.js';
+export const maxProjectBytes = worldLimits.sourceBytes;
+export const maxModules = worldLimits.sourceFiles;
+export const projectBytes = files => new TextEncoder().encode(JSON.stringify(files)).byteLength;
 export const moduleName = /^[a-z][a-z0-9_-]{0,47}\.js$/;
 export function validProject(files) {
   if (!files || typeof files !== 'object' || Array.isArray(files) ||
@@ -12,7 +14,7 @@ export function validProject(files) {
   try {worldSpec(files);serverSpec(files);mediaMap(files)} catch {return false}
   return entries.length <= maxModules && entries.every(([name,source]) =>
     (moduleName.test(name)||name==='world.json'||name==='server.json'||name==='assets.json') && typeof source === 'string' && source.trim().length > 0) &&
-    new TextEncoder().encode(JSON.stringify(files)).length <= maxProjectBytes;
+    projectBytes(files) <= maxProjectBytes;
 }
 
 // Source is transferred once per version, never serialized in the tick loop.

@@ -26,7 +26,11 @@ Each local companion generation runs a fresh CLI session. Follow-ups can reuse d
 Editable arena projects include scene.js and release.js. The companion writes settings.json separately. Existing protected physics packages and their layout cannot be replaced through this workflow. The companion supplies SDK.md with the state and input contract. The local CLI receives a minimal filesystem profile with writes scoped to this temporary project; no fallback to unrestricted shell access. The device key, server implementation and other worlds are not included. Treat cloned source as untrusted. Review changes before publishing; published client code is readable by admitted players.
 
 ## World SDK 2
-An arena can include up to 96 files (2 MiB serialized on Chamber Cloud, excluding binary media).
+On Chamber Cloud, each version has a 256 MiB budget for serialized project files
+and unique uploaded media combined. Up to 256 source and configuration files
+can use 8 MiB of that budget (UTF-8 JSON, including filenames and escaping).
+Shared engine files and player saves are separate. Read `worldLimits` from
+`@gnt/protocol` or the host's `GET /health` response for limits in bytes.
 Independent hosts may have smaller limits or no media service.
 
 ### Uploaded media
@@ -41,8 +45,11 @@ Merge each returned name and SHA-256 hash into the flat JSON object in `assets.j
 Stage it alongside your JS, preview, then approve publication. World Agent attaches
 the references automatically. A clone inherits the published selection only.
 Names start with a letter or digit; use letters, digits, underscores or hyphens and
-a lowercase extension. Up to 4 MiB per file, 32 references and 24 MiB per version.
-The private upload library holds 128 unique files or 96 MiB per world.
+a lowercase extension. Each upload can be up to 16 MiB. A version can reference
+128 names; multiple names for identical content count once toward its byte budget.
+The private upload library holds up to 1,024 unique files and 1 GiB per world,
+including unused uploads. Only referenced files ship with a version. Keep them
+small for mobile players: the client downloads them before the first frame.
 Use self-contained GLB 2.0 (plain or Meshopt, no external URIs), PNG, JPG/JPEG,
 WebP, MP3, WAV or OGG. Audio playback depends on the browser and a user gesture.
 

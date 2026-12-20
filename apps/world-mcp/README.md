@@ -150,7 +150,9 @@ path uses a separate external model login. The direct file path does not.
   0..length. This is a position adapter over the standard arena, not lockstep
   physics. Timing, scores and game-specific rules require explicit server integration.
 - No remote fetch, dynamic imports or third-party servers in the player sandbox.
-  Limit: 2 MiB serialized on Chamber Cloud, 96 modules (other hosts may differ).
+  Chamber Cloud: 256 MiB per version including up to 8 MiB of serialized source
+  (256 files) plus unique media. Up to 128 media names, 16 MiB per upload.
+  The local bridge sends binary files directly. Other hosts may differ.
   For private media, place the approved file in the project root, call
   `upload_asset({world,name,confirm:true})`, and merge the returned name:hash
   into `assets.json`. Include that filename in both inspect and stage.
