@@ -1,3 +1,4 @@
+import {enablePickups} from './pickups.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -32,6 +33,7 @@ test('spectators only see public scene data and never join or tick the world', (
   const arena = new Arena(wasm, null, 0);
   assert.equal(arena.preview(100).count, 0);
   arena.join(peer(), true);
+  enablePickups(arena,true);
   arena.state.ready[0] = 200;
   const before = structuredClone(arena.state);
   const data = arena.preview(150);
@@ -90,3 +92,16 @@ test('persisted world advances exactly once offline and respects pause',()=>{
   b.advance(370000);
   assert.equal(b.state.deliveries,3);
 });
+
+test('empty arena and restored clocks never imply pickups',()=>{
+  const a=new Arena(wasm,null,0)
+  assert.deepEqual(a.state.ready,[])
+  const old=new Arena(wasm,{...a.state,ready:Array(24).fill(20)},100)
+  assert.deepEqual(old.gemsAt(100),[])
+  enablePickups(old,true)
+  assert.equal(old.gemsAt(10).length,0)
+  assert.equal(old.gemsAt(100).length,24)
+  enablePickups(old,false)
+  assert.deepEqual(old.gemsAt(100),[])
+  assert.equal(old.state.ready.length,0)
+})

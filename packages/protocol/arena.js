@@ -19,7 +19,7 @@ export class Arena {
   constructor(module, saved, now = Date.now()) {
     this.sim = new WebAssembly.Instance(module).exports;
     rocks.forEach(([x, z, r], i) => this.sim.spawn(10000 + i, x, z, r));
-    this.state = saved ?? { epoch: now, harvested: 0, ready: Array(24).fill(now) };
+    this.state = saved ?? { epoch: now, harvested: 0, ready: [] };
     this.state.deliveries ??= 0;
     this.state.nextDelivery ??= this.state.epoch + 60000;
     this.state.active ??= true;
@@ -185,16 +185,7 @@ export class Arena {
 
   gemsAt(now) {
     if(this.race || this.match instanceof RelayMatch)return [];
-    const { epoch, ready } = this.state;
-    const gems = [];
-    for (let i = 0; i < ready.length; i++) {
-      if (ready[i] > now) continue;
-      const a = i * 2.4 + Math.floor((ready[i] - epoch) / 1000),
-        r = 4 + (i % 4) * 2;
-      const site=this.game?.site(i,(ready[i]-epoch)/1000);
-      gems.push([i,...(site??[Math.sin(a)*r,Math.cos(a)*r])]);
-    }
-    return gems;
+    return this.pickups?.available(this,now) ?? [];
   }
 
   presence() {
@@ -253,13 +244,7 @@ export class Arena {
       if(this.waiting?.has(p.id))continue;
       const eligible=this.game && ((p.account && p.kind==='human') || (p.kind==='agent' && this.game.spec.agents));
       const down=this.match?.down(p.id);
-      if(!down)for (const [i, gx, gz] of gems)
-        if (ready[i] <= now && (x - gx) ** 2 + (z - gz) ** 2 < (this.sim.rules?.pickupRadius??Math.sqrt(1.4))**2 && (!this.sim.grove || this.sim.pose(p.id)[0]<=.96)) {
-          ready[i] = now + (this.game?.spec.pickupSeconds??this.sim.rules?.respawn??30)*1000;
-          this.state.harvested++;
-          if(eligible)this.game.harvest(p.identity,now,this.state,i);
-          p.onHarvest?.(i);
-        }
+      if(!down && gems.length)this.pickups?.visit(this,p,x,z,now,gems,eligible);
       if(!down && !this.match?.result && eligible && this.game.auto.size && (!this.sim.grove || this.sim.pose(p.id)[0]<=.96)){
         const receipt=this.game.visit(p.identity,x,z,now);
         if(receipt)p.onTrade?.(receipt);

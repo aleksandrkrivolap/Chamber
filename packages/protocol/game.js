@@ -110,6 +110,16 @@ export class Game {
     const reward=Array.isArray(rules) ? rules[slot%rules.length] : rules;
     return reward && this.apply(id,reward,null,now,world);
   }
+  available(id,name,x,z,now){
+    if(!key(name)||this.auto.has(name)||!Object.hasOwn(this.spec.actions,name))return false;
+    const r=this.spec.actions[name];
+    if(r.near && !(Math.hypot(x-r.near[0],z-r.near[1])<=r.near[2]))return false;
+    // Evaluate the same bounded program on a snapshot. Never commit a preview.
+    const preview=new Game(this.spec,{load:()=>null,commit(){}},this.core);
+    preview.shared=structuredClone(this.shared);
+    preview.online.set(id,structuredClone(this.player(id)));
+    return !!preview.action(id,name,x,z,now);
+  }
   action(id,name,x,z,now){
     if(!key(name)||this.auto.has(name)||!Object.hasOwn(this.spec.actions,name))return false;
     const r=this.spec.actions[name];

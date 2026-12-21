@@ -1,3 +1,4 @@
+import {enablePickups} from './pickups.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -73,6 +74,7 @@ test('an authorized agent can collect and redeem without crediting a human',()=>
   arena.state.ready.fill(100000);
   const rules=serverSpec({'server.json':JSON.stringify({sdk:3,harvest:spec.harvest,
     actions:{sell:{near:[0,0,12],cost:{ore:1},give:{coins:5}}},automatic:['sell'],agents:true})});
+  enablePickups(arena,true);
   arena.game=new Game(rules,memory());
   const id=arena.join({readyState:0,send(){}},false,{kind:'agent',identity:'agent:a'});
   arena.gemsAt=()=>[[1,arena.sim.coord(id,0),arena.sim.coord(id,1)]];
