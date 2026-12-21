@@ -34,6 +34,13 @@ function boot() {
       const update=render(watching?null:(x,z)=>port.postMessage({type:'move',x,z}),{watching,control,action,canvas:document.querySelector('canvas')});
       let first=true;
       port.onmessage=({data:{msg,id}})=>{
+        if(msg.type==='gnt.agent.capture'){
+          try{
+            const image=!watching&&update.pov?.(msg.label);
+            if(typeof image==='string'&&image.length<=26000)port.postMessage({type:'gnt.agent.pov',request:msg.request,image});
+          }catch{}
+          return;
+        }
         if(msg.type==='gnt.voice.state'){voice(msg);return}
         if(watching && msg.type==='draw'){
           update.draw?.(performance.now());
