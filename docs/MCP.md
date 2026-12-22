@@ -10,6 +10,8 @@ Chamber uses the Model Context Protocol (MCP) to let an AI app work with your wo
 
 The hosted server cannot browse your disk. The local bridge in this repository runs as a process started by your editor. The two servers have different tools and grants. The rest of this guide covers the hosted server.
 
+For a hands-on example, [connect to Chamber MCP by GNT Network](https://chamber.gnt.network/mcp) and [test a speed change on a private Silver Lake copy](https://chamber.gnt.network/guides/chamber-mcp-draft-review). You can finish the exercise without granting release permission.
+
 ## Connect
 
 Open [Connect MCP](https://chamber.gnt.network/mcp) and choose ChatGPT, Claude, Claude Code, Codex or Grok Bot. You can also open **World Agent → Connect MCP** in a world. For a client that supports remote MCP with OAuth, use:
@@ -96,5 +98,5 @@ Covers must be static PNG, JPEG or WebP, exactly 16:9, from 320×180 to 3840×21
 - **A browser shows a setup page instead of JSON.** That's expected. Add the same URL to your MCP client and start OAuth there.
 - **A world is missing.** Check which Chamber profile you authorized and whether it owns the world. A room invitation does not transfer ownership.
 - **Publishing tools are missing.** Check the grant. To change permissions, revoke the old connection, authorize again and refresh the client's tool list.
-- **A draft is stale.** Call `review` again. Compare the current live version and draft with your intended changes before staging or releasing.
+- **A draft is stale.** Call `review` again. A matching live version is not enough: another edit can replace the draft job without changing that version. Compare both before staging or releasing. See [how to recover a changed MCP draft](https://chamber.gnt.network/guides/chamber-mcp-draft-conflict).
 - **You expected `analyze`, `inspect` or `compile_rule`.** These require the [local bridge](../apps/world-mcp/README.md). Both connectors provide `guide`.

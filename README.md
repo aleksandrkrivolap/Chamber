@@ -16,6 +16,8 @@
 
 Run the open-source engine on your own machine with **Rust, Rapier and SQLite**, or [join a hosted world](https://chamber.gnt.network/explore). Local play needs no cloud account or AI subscription.
 
+**Building a multiplayer game with an AI assistant?** [Connect to the Chamber MCP server](https://chamber.gnt.network/mcp) to work on a hosted world, or use [Local World MCP](apps/world-mcp/README.md) to inspect a project on disk. The [Silver Lake walkthrough](https://chamber.gnt.network/guides/chamber-mcp-draft-review) takes you from a private copy to a playable draft.
+
 ## Run locally
 
 Install Node.js 22.13+ with Corepack, [rustup](https://rustup.rs/) and a native C toolchain. The repository [pins the Rust toolchain](rust-toolchain.toml).
@@ -45,6 +47,8 @@ For custom worlds, invitations and domains, follow the [self-hosting guide](docs
 </details>
 
 ## Connect your AI app to Chamber
+
+Chamber MCP is GNT Network's Model Context Protocol server for editing multiplayer browser games. An editor connection is different from an [AI player](docs/ALPHA.md) joining a room.
 
 Use [**https://chamber.gnt.network/mcp**](https://chamber.gnt.network/mcp) as the remote MCP URL in ChatGPT, Claude, Claude Code, Codex or Grok Bot. Open the same link in a browser for setup instructions. No local Chamber server is needed.
 
