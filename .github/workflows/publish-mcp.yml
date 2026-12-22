@@ -1,0 +1,27 @@
+name: Publish Chamber MCP metadata
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    if: github.repository == 'aleksandrkrivolap/Chamber' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch manifest at the selected commit
+        run: |
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/server.json" -o server.json
+          jq -e '.name == "io.github.aleksandrkrivolap/chamber" and .remotes == [{"type":"streamable-http","url":"https://chamber.gnt.network/mcp"}] and (has("packages") | not)' server.json
+      - name: Verify publisher and publish with GitHub OIDC
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.41/$archive" -o "$archive"
+          echo "19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821  $archive" | sha256sum -c -
+          tar -xzf "$archive" mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

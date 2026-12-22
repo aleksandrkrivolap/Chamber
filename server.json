@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.aleksandrkrivolap/chamber",
+  "title": "Chamber by GNT Network",
+  "description": "Build multiplayer 3D browser games, review private drafts and release updates to players.",
+  "version": "1.0.0",
+  "websiteUrl": "https://chamber.gnt.network/mcp",
+  "icons": [
+    {
+      "src": "https://chamber.gnt.network/apple-touch-icon.png",
+      "mimeType": "image/png",
+      "sizes": ["180x180"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://chamber.gnt.network/mcp"
+    }
+  ]
+}
