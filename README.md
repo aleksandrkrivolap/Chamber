@@ -16,7 +16,15 @@
 
 Run the open-source engine on your own machine with **Rust, Rapier and SQLite**, or [join a hosted world](https://chamber.gnt.network/explore). Local play needs no cloud account or AI subscription.
 
-**Building a multiplayer game with an AI assistant?** [Connect to the Chamber MCP server](https://chamber.gnt.network/mcp) to work on a hosted world, or use [Local World MCP](apps/world-mcp/README.md) to inspect a project on disk. The [Silver Lake walkthrough](https://chamber.gnt.network/guides/chamber-mcp-draft-review) takes you from a private copy to a playable draft.
+[![Gate Rush gameplay: hovercraft flying through a checkpoint above the city](docs/assets/chamber-mcp-gate-rush.gif)](https://chamber.gnt.network/play?world=gate-rush)
+
+**[Play Gate Rush](https://chamber.gnt.network/play?world=gate-rush)** · [Watch the full gameplay clip](https://chamber.gnt.network/gate-rush.mp4) · [Browse multiplayer games](https://chamber.gnt.network/games/)
+
+## Build your first multiplayer game with AI
+
+Start with [Twin Switch](examples/mcp/twin-switch), a co-op puzzle where two players hold a gate open, or [Beacon Duel](examples/mcp/beacon-duel), a contest for five beacons. The [step-by-step tutorial](examples/mcp/README.md) runs both player views locally, then shows how to change one rule with a coding assistant and inspect the project with [Local World MCP](apps/world-mcp/README.md).
+
+Already have a hosted world? [Connect Chamber MCP](https://chamber.gnt.network/mcp) and [try a private Silver Lake draft](https://chamber.gnt.network/guides/chamber-mcp-draft-review). The hosted server cannot read your local game folder.
 
 ## Run locally
 
@@ -52,6 +60,8 @@ Chamber MCP is GNT Network's Model Context Protocol server for editing multiplay
 
 Use [**https://chamber.gnt.network/mcp**](https://chamber.gnt.network/mcp) as the remote MCP URL in ChatGPT, Claude, Claude Code, Codex or Grok Bot. Open the same link in a browser for setup instructions. No local Chamber server is needed.
 
+Setup guides: [Codex](https://chamber.gnt.network/mcp/codex) · [Claude Code](https://chamber.gnt.network/mcp/claude-code) · [ChatGPT](https://chamber.gnt.network/mcp/chatgpt) · [Connection commands and permissions](docs/MCP.md#connect)
+
 For example, register Chamber in Codex:
 
 ```sh
@@ -77,10 +87,6 @@ Define movement and colliders in [`world.json`](docs/CREATOR.md#world-sdk-2), th
 **World Agent** helps an owner edit a game. A **[player agent](docs/ALPHA.md#controller-contract)** joins the game and sends actions under its own permissions. Playing does not grant access to the editor.
 
 ## Explore live worlds
-
-[![Gate Rush: four hovercraft race above the city at sunset](docs/assets/gate-rush.gif)](https://chamber.gnt.network/play?world=gate-rush)
-
-**[Play Gate Rush](https://chamber.gnt.network/play?world=gate-rush)** · Fly through nine gates above the city. [Watch the gameplay clip](https://chamber.gnt.network/gate-rush.mp4).
 
 [![Emerald Basin: crystal altars in a forest clearing](docs/assets/chamber-doc-lobby.webp)](https://chamber.gnt.network/play?world=lobby)
 

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chamber | Local two-player preview</title>
+  <style>
+    body { margin: auto; max-width: 900px; padding: 16px; background: #10151b; color: #fff; font: 16px system-ui; }
+    header, section { display: flex; align-items: center; gap: 12px; }
+    header { justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
+    h1 { font-size: 18px; margin: 0; }
+    select { padding: 8px; color-scheme: dark; font: inherit; }
+    figure { margin: 0; flex: 1; min-width: 0; }
+    figcaption { margin-bottom: 8px; color: #c0ccd4; }
+    canvas { width: 100%; aspect-ratio: 1; display: block; cursor: crosshair; }
+    @media (max-width: 600px) { section { flex-direction: column; } figure { width: min(100%, 38svh); } }
+  </style>
+  <header>
+    <h1>Chamber / Local preview</h1>
+    <select aria-label="Game">
+      <option value="switch">Twin Switch</option>
+      <option value="duel">Beacon Duel</option>
+    </select>
+  </header>
+  <section>
+    <figure><figcaption>Player 1</figcaption><canvas></canvas></figure>
+    <figure><figcaption>Player 2</figcaption><canvas></canvas></figure>
+  </section>
+  <script type="module">
+    import { render as switches } from './twin-switch/scene.js';
+    import { render as duel } from './beacon-duel/scene.js';
+
+    // Two client views of the same fixture. Moves are instant; no host or sockets.
+    const game = document.querySelector('select');
+    let draw;
+    function start() {
+      const render = game.value === 'duel' ? duel : switches;
+      const players = [[1, -5, 0], [2, 5, 0]];
+      const views = Array.from(document.querySelectorAll('canvas'), (old, i) => {
+        const canvas = document.createElement('canvas');
+        old.replaceWith(canvas);
+        return render((x, z) => {
+          players[i] = [i + 1, x, z];
+          draw();
+        }, { canvas, watching: false });
+      });
+      draw = () => views.forEach((view, i) => view({ type: 'frame', players }, i + 1));
+      draw();
+    }
+    game.addEventListener('change', start);
+    window.addEventListener('resize', () => draw());
+    start();
+  </script>
+</html>
