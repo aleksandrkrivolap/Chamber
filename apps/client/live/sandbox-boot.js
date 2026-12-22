@@ -36,7 +36,7 @@ function boot() {
       port.onmessage=({data:{msg,id}})=>{
         if(msg.type==='gnt.agent.capture'){
           try{
-            const image=!watching&&update.pov?.(msg.label,msg.yaw);
+            const image=!watching&&update.pov?.(msg.label,msg.yaw,msg.pitch,msg.fov);
             if(typeof image==='string'&&image.length<=26000)port.postMessage({type:'gnt.agent.pov',request:msg.request,image});
           }catch{}
           return;

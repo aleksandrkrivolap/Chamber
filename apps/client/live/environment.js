@@ -211,7 +211,7 @@ export function environmentPlayer(world,move,renderBase,notify) {
   let voiceState;
   const baseVoice=agentVoice(m=>{if(!current)window.dispatchEvent(new CustomEvent(m.type,{detail:m}))});
   window.addEventListener('gnt.agent.capture',({detail})=>{
-    current?.input({type:'gnt.agent.capture',request:detail.request,label:detail.label,yaw:Number.isFinite(detail.yaw)?detail.yaw:undefined});
+    current?.input({type:'gnt.agent.capture',request:detail.request,label:detail.label,yaw:Number.isFinite(detail.yaw)?detail.yaw:undefined,pitch:Number.isFinite(detail.pitch)?Math.max(-55,Math.min(55,detail.pitch)):0,fov:[35,60,90,110].includes(detail.fov)?detail.fov:90});
   });
   window.addEventListener('gnt.voice.state',({detail})=>{
     voiceState={type:'gnt.voice.state',label:detail.label,phase:detail.phase,anchor:detail.anchor,live:detail.live};
