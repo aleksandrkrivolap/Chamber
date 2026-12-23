@@ -31,13 +31,67 @@ function boot() {
       const {render}=await import(/* @vite-ignore */ entry);
       const control=(x,z,fast,jump,thrust=false)=>port.postMessage({type:'run',x,z,fast,jump,thrust});
       const action=name=>port.postMessage({type:'action',name});
-      const update=render(watching?null:(x,z)=>port.postMessage({type:'move',x,z}),{watching,control,action,canvas:document.querySelector('canvas')});
+      // Optional matching 16:9 crop. Optical axis depth in centimetres, top row first.
+      const sensors=new WeakMap()
+      function rgbd(T,renderer,scene,camera,horizontalFov){
+        const previous=renderer.getRenderTarget(),override=scene.overrideMaterial,background=scene.background
+        const color=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha()
+        try{
+          if(!sensors.has(renderer)){
+            const material=new T.ShaderMaterial({
+              side:T.DoubleSide,
+              vertexShader:`varying float depthM;
+              void main(){
+                vec4 p=vec4(position,1.);
+                #ifdef USE_INSTANCING
+                p=instanceMatrix*p;
+                #endif
+                vec4 eye=modelViewMatrix*p;
+                depthM=-eye.z;
+                gl_Position=projectionMatrix*eye;
+              }`,
+              fragmentShader:`varying float depthM;
+              void main(){
+                float d=floor(depthM*100.+.5);
+                if(d>12000.)discard;
+                gl_FragColor=vec4(floor(d/256.),mod(d,256.),0.,255.)/255.;
+              }`
+            })
+            sensors.set(renderer,{material,target:new T.WebGLRenderTarget(64,36),bytes:new Uint8Array(64*36*4)})
+          }
+          const {material,target,bytes}=sensors.get(renderer)
+          const eye=camera.clone()
+          eye.aspect=16/9
+          eye.fov=360/Math.PI*Math.atan(Math.tan(horizontalFov*Math.PI/360)/eye.aspect)
+          eye.updateProjectionMatrix()
+          scene.overrideMaterial=material
+          scene.background=null
+          renderer.setRenderTarget(target)
+          renderer.setClearColor(0,0)
+          renderer.clear()
+          renderer.render(scene,eye)
+          renderer.readRenderTargetPixels(target,0,0,64,36,bytes)
+          return Array.from({length:2304},(_,i)=>{
+            const j=4*((35-Math.floor(i/64))*64+i%64)
+            return bytes[j]*256+bytes[j+1]
+          })
+        }catch{return undefined}
+        finally{
+          renderer.setRenderTarget(previous)
+          renderer.setClearColor(color,alpha)
+          scene.overrideMaterial=override
+          scene.background=background
+        }
+      }
+      const update=render(watching?null:(x,z)=>port.postMessage({type:'move',x,z}),{watching,control,action,rgbd,canvas:document.querySelector('canvas')});
       let first=true;
       port.onmessage=({data:{msg,id}})=>{
         if(msg.type==='gnt.agent.capture'){
           try{
-            const image=!watching&&update.pov?.(msg.label,msg.yaw,msg.pitch,msg.fov);
-            if(typeof image==='string'&&image.length<=26000)port.postMessage({type:'gnt.agent.pov',request:msg.request,image});
+            const shot=!watching&&update.pov?.(msg.label,msg.yaw,msg.pitch,msg.fov);
+            const image=typeof shot==='string'?shot:shot?.image
+            const depth=Array.isArray(shot?.depth)&&shot.depth.length===2304&&shot.depth.every(d=>Number.isInteger(d)&&d>=0&&d<=12000)?shot.depth:undefined
+            if(typeof image==='string'&&image.length<=26000)port.postMessage({type:'gnt.agent.pov',request:msg.request,image,depth});
           }catch{}
           return;
         }

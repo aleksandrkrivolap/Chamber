@@ -104,7 +104,7 @@ export function sandbox(parent,{preview=false,watching=false,pointerLock=false,m
     if(watching)return;
     if(data?.type==='gnt.agent.pov'&&active&&!preview&&!watching&&frame.classList.contains('active')){
       if(typeof data.image==='string'&&data.image.length<=26000)
-        window.dispatchEvent(new CustomEvent('gnt.agent.frame',{detail:{request:data.request,image:data.image}}));
+        window.dispatchEvent(new CustomEvent('gnt.agent.frame',{detail:{request:data.request,image:data.image,depth:data.depth}}));
       return;
     }
     if(data?.type==='gnt.voice.position' && active && !preview && frame.classList.contains('active')){
